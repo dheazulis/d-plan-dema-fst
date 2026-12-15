@@ -547,7 +547,7 @@ class _ReportsPageState extends State<ReportsPage>
         _fieldLabel('Program Kerja'),
 
         DropdownButtonFormField<String>(
-          value: selectedProgramId,
+          initialValue: selectedProgramId,
           isExpanded: true,
           decoration: _inputDecoration(
             hint: 'Pilih program kerja',

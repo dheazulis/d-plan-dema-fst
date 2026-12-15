@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:sembast/sembast.dart';
 
-import '../../models/program_model.dart';
-import '../../services/program_service.dart';
+import '../../services/database_service.dart';
 
 class CalendarPage extends StatefulWidget {
   final String role;
@@ -19,18 +19,18 @@ class CalendarPage extends StatefulWidget {
 
 class _CalendarPageState extends State<CalendarPage> {
   static const Color primary = Color(0xFF176B5B);
-  static const Color dark = Color(0xFF20312E);
-  static const Color muted = Color(0xFF778581);
-  static const Color background = Color(0xFFF5F7F8);
+  static const Color dark = Color(0xFF352728);
+  static const Color muted = Color(0xFF806C6C);
+  static const Color background = Color(0xFFFBF3F0);
+  static const Color border = Color(0xFFD8C0BC);
 
-  late DateTime displayedMonth;
-  late DateTime selectedDate;
+  static final StoreRef<int, Map<String, dynamic>> _agendaStore =
+      intMapStoreFactory.store('agendas');
 
-  List<ProgramModel> programs = [];
-  bool isLoading = true;
-  String? errorMessage;
+  final TextEditingController _agendaController =
+      TextEditingController();
 
-  final List<String> monthNames = [
+  final List<String> _months = const [
     'Januari',
     'Februari',
     'Maret',
@@ -45,7 +45,7 @@ class _CalendarPageState extends State<CalendarPage> {
     'Desember',
   ];
 
-  final List<String> weekdays = [
+  final List<String> _weekdays = const [
     'Sen',
     'Sel',
     'Rab',
@@ -55,8 +55,16 @@ class _CalendarPageState extends State<CalendarPage> {
     'Min',
   ];
 
-  bool get isKadep => widget.role == 'Kadep';
-  bool get isBPH => widget.role == 'BPH';
+  late DateTime _displayedMonth;
+  late DateTime _selectedDate;
+
+  List<Map<String, dynamic>> _agendas = [];
+
+  bool _isLoading = true;
+  bool _isSaving = false;
+
+  bool get _isKadep => widget.role == 'Kadep';
+  bool get _isBPH => widget.role == 'BPH';
 
   @override
   void initState() {
@@ -64,425 +72,475 @@ class _CalendarPageState extends State<CalendarPage> {
 
     final now = DateTime.now();
 
-    displayedMonth = DateTime(now.year, now.month);
-    selectedDate = DateTime(now.year, now.month, now.day);
+    _displayedMonth = DateTime(now.year, now.month);
+    _selectedDate = DateTime(now.year, now.month, now.day);
 
-    loadPrograms();
+    _loadAgendas();
   }
 
-  Future<void> loadPrograms() async {
-    if (mounted) {
-      setState(() {
-        isLoading = true;
-        errorMessage = null;
-      });
-    }
+  @override
+  void dispose() {
+    _agendaController.dispose();
+    super.dispose();
+  }
+
+  String _dateKey(DateTime date) {
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+
+    return '${date.year}-$month-$day';
+  }
+
+  bool _sameDate(DateTime first, DateTime second) {
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day;
+  }
+
+  Future<void> _loadAgendas() async {
+    setState(() {
+      _isLoading = true;
+    });
 
     try {
-      List<ProgramModel> loadedPrograms;
+      final db = await DatabaseService.database;
 
-      if (isKadep) {
-        loadedPrograms =
-            await ProgramService.getProgramsByDepartment(
-          widget.department,
-        );
-      } else {
-        loadedPrograms = await ProgramService.getAllPrograms();
-      }
+      final finder = Finder(
+        sortOrders: [
+          SortOrder('date', false),
+        ],
+      );
+
+      final records = await _agendaStore.find(
+        db,
+        finder: finder,
+      );
+
+      final result = records
+          .map((record) => {
+                ...record.value,
+                'id': record.key,
+              })
+          .where((agenda) {
+        if (_isKadep) {
+          return agenda['department'] == widget.department;
+        }
+
+        return true;
+      }).toList();
 
       if (!mounted) return;
 
       setState(() {
-        programs = loadedPrograms;
-        isLoading = false;
+        _agendas = result;
+        _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        isLoading = false;
-        errorMessage = e.toString();
+        _isLoading = false;
       });
+
+      _showMessage('Gagal memuat agenda: $e');
     }
   }
 
-  bool sameDate(DateTime a, DateTime b) {
-    return a.year == b.year &&
-        a.month == b.month &&
-        a.day == b.day;
-  }
+  Future<void> _addAgenda() async {
+    final title = _agendaController.text.trim();
 
-  DateTime dateOnly(DateTime date) {
-    return DateTime(date.year, date.month, date.day);
-  }
+    if (title.isEmpty) {
+      _showMessage('Judul agenda tidak boleh kosong.');
+      return;
+    }
 
-  List<ProgramModel> programsOnDate(DateTime date) {
-    return programs.where((program) {
-      return sameDate(
-        dateOnly(program.deadline),
-        dateOnly(date),
-      );
-    }).toList();
-  }
-
-  void changeMonth(int amount) {
     setState(() {
-      displayedMonth = DateTime(
-        displayedMonth.year,
-        displayedMonth.month + amount,
+      _isSaving = true;
+    });
+
+    try {
+      final db = await DatabaseService.database;
+
+      await _agendaStore.add(db, {
+        'title': title,
+        'date': _dateKey(_selectedDate),
+        'department': _isKadep ? widget.department : 'BPH',
+        'createdAt': DateTime.now().toIso8601String(),
+      });
+
+      if (!mounted) return;
+
+      _agendaController.clear();
+
+      await _loadAgendas();
+
+      if (!mounted) return;
+
+      _showMessage('Agenda berhasil ditambahkan.');
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal menambahkan agenda: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _deleteAgenda(int id) async {
+    try {
+      final db = await DatabaseService.database;
+
+      await _agendaStore.record(id).delete(db);
+
+      await _loadAgendas();
+
+      if (mounted) {
+        _showMessage('Agenda berhasil dihapus.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal menghapus agenda: $e');
+      }
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: primary,
+      ),
+    );
+  }
+
+  void _changeMonth(int amount) {
+    setState(() {
+      _displayedMonth = DateTime(
+        _displayedMonth.year,
+        _displayedMonth.month + amount,
       );
 
-      selectedDate = DateTime(
-        displayedMonth.year,
-        displayedMonth.month,
+      _selectedDate = DateTime(
+        _displayedMonth.year,
+        _displayedMonth.month,
         1,
       );
     });
   }
 
-  void goToToday() {
-    final now = DateTime.now();
+  List<Map<String, dynamic>> get _selectedAgendas {
+    return _agendas.where((agenda) {
+      final date = DateTime.parse(agenda['date'] as String);
 
-    setState(() {
-      displayedMonth = DateTime(now.year, now.month);
-      selectedDate = DateTime(now.year, now.month, now.day);
+      return _sameDate(date, _selectedDate);
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _monthlyAgendas {
+    return _agendas.where((agenda) {
+      final date = DateTime.parse(agenda['date'] as String);
+
+      return date.year == _displayedMonth.year &&
+          date.month == _displayedMonth.month;
+    }).toList()
+      ..sort((a, b) {
+        return (a['date'] as String)
+            .compareTo(b['date'] as String);
+      });
+  }
+
+  bool _hasAgenda(DateTime date) {
+    return _agendas.any((agenda) {
+      final agendaDate =
+          DateTime.parse(agenda['date'] as String);
+
+      return _sameDate(agendaDate, date);
     });
   }
 
-  Color statusColor(String status) {
-    switch (status) {
-      case 'Selesai':
-        return Colors.green;
-      case 'Sedang Berjalan':
-      case 'Berjalan':
-        return Colors.blue;
-      default:
-        return Colors.orange;
-    }
+  String _formatDate(DateTime date) {
+    return '${date.day} ${_months[date.month - 1]} ${date.year}';
   }
 
-  Widget _buildMonthHeader() {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 16,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            onPressed: () => changeMonth(-1),
-            icon: const Icon(Icons.chevron_left_rounded),
-            color: primary,
-            iconSize: 30,
-          ),
-
-          Column(
-            children: [
-              Text(
-                monthNames[displayedMonth.month - 1],
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: dark,
-                ),
+  Widget _buildCalendarHeader() {
+    return Row(
+      children: [
+        _monthButton(
+          icon: Icons.chevron_left,
+          onTap: () => _changeMonth(-1),
+        ),
+        Expanded(
+          child: Center(
+            child: Text(
+              '${_months[_displayedMonth.month - 1]} '
+              '${_displayedMonth.year}',
+              style: const TextStyle(
+                color: dark,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(height: 4),
-              Text(
-                displayedMonth.year.toString(),
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: muted,
-                ),
-              ),
-            ],
+            ),
           ),
-
-          IconButton(
-            onPressed: () => changeMonth(1),
-            icon: const Icon(Icons.chevron_right_rounded),
-            color: primary,
-            iconSize: 30,
-          ),
-        ],
-      ),
+        ),
+        _monthButton(
+          icon: Icons.chevron_right,
+          onTap: () => _changeMonth(1),
+        ),
+      ],
     );
   }
 
-  Widget _buildCalendarLegend() {
-    return Row(
-      children: [
-        Container(
-          width: 9,
-          height: 9,
-          decoration: const BoxDecoration(
-            color: primary,
-            shape: BoxShape.circle,
-          ),
+  Widget _monthButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 35,
+        height: 35,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border.all(color: primary, width: 1.2),
+          borderRadius: BorderRadius.circular(10),
         ),
-        const SizedBox(width: 7),
-        const Text(
-          'Deadline program kerja',
-          style: TextStyle(
-            color: muted,
-            fontSize: 11,
-          ),
+        child: Icon(
+          icon,
+          color: primary,
+          size: 21,
         ),
-        const Spacer(),
-        Container(
-          width: 9,
-          height: 9,
-          decoration: BoxDecoration(
-            color: primary.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-            border: Border.all(color: primary),
-          ),
-        ),
-        const SizedBox(width: 7),
-        const Text(
-          'Hari ini',
-          style: TextStyle(
-            color: muted,
-            fontSize: 11,
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildCalendarGrid() {
     final firstDay = DateTime(
-      displayedMonth.year,
-      displayedMonth.month,
+      _displayedMonth.year,
+      _displayedMonth.month,
       1,
     );
 
     final totalDays = DateTime(
-      displayedMonth.year,
-      displayedMonth.month + 1,
+      _displayedMonth.year,
+      _displayedMonth.month + 1,
       0,
     ).day;
 
-    // Kalender dimulai dari hari Senin.
-    final startOffset = firstDay.weekday - 1;
-    final totalCells = ((startOffset + totalDays + 6) ~/ 7) * 7;
+    final offset = firstDay.weekday - 1;
+    final totalCells = ((offset + totalDays + 6) ~/ 7) * 7;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: weekdays.map((day) {
-              return Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 12,
-                    ),
-                    child: Text(
-                      day,
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
+    return Column(
+      children: [
+        Row(
+          children: _weekdays.map((day) {
+            return Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Text(
+                    day,
+                    style: const TextStyle(
+                      color: dark,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+            );
+          }).toList(),
+        ),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: totalCells,
+          gridDelegate:
+              const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+            childAspectRatio: 1,
           ),
+          itemBuilder: (context, index) {
+            final day = index - offset + 1;
 
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: totalCells,
-            gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              childAspectRatio: 0.85,
-            ),
-            itemBuilder: (context, index) {
-              final dayNumber = index - startOffset + 1;
+            if (day < 1 || day > totalDays) {
+              return const SizedBox.shrink();
+            }
 
-              if (dayNumber < 1 || dayNumber > totalDays) {
-                return const SizedBox();
-              }
+            final date = DateTime(
+              _displayedMonth.year,
+              _displayedMonth.month,
+              day,
+            );
 
-              final date = DateTime(
-                displayedMonth.year,
-                displayedMonth.month,
-                dayNumber,
-              );
+            final selected = _sameDate(date, _selectedDate);
+            final hasAgenda = _hasAgenda(date);
 
-              final isSelected = sameDate(date, selectedDate);
-
-              final isToday = sameDate(
-                date,
-                DateTime.now(),
-              );
-
-              final hasDeadline =
-                  programsOnDate(date).isNotEmpty;
-
-              return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    selectedDate = date;
-                  });
-                },
-                child: Container(
-                  margin: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? primary
-                        : isToday
-                            ? primary.withValues(alpha: 0.10)
-                            : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
-                    border: isToday && !isSelected
-                        ? Border.all(
-                            color: primary.withValues(alpha: 0.4),
-                          )
-                        : null,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        dayNumber.toString(),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isSelected ? Colors.white : dark,
-                          fontWeight: isSelected || isToday
-                              ? FontWeight.bold
-                              : FontWeight.normal,
+            return InkWell(
+              onTap: () {
+                setState(() {
+                  _selectedDate = date;
+                });
+              },
+              borderRadius: BorderRadius.circular(11),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: selected ? primary : Colors.white,
+                  borderRadius: BorderRadius.circular(11),
+                  border: hasAgenda && !selected
+                      ? Border.all(
+                          color: primary.withValues(alpha: 0.55),
+                        )
+                      : null,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '$day',
+                      style: TextStyle(
+                        color: selected ? Colors.white : dark,
+                        fontSize: 12,
+                        fontWeight: selected
+                            ? FontWeight.bold
+                            : FontWeight.normal,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    if (hasAgenda)
+                      Container(
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: selected ? Colors.white : primary,
+                          shape: BoxShape.circle,
                         ),
                       ),
-
-                      const SizedBox(height: 5),
-
-                      if (hasDeadline)
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? Colors.white
-                                : primary,
-                            shape: BoxShape.circle,
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 5),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSelectedDateHeader() {
-    final selectedPrograms = programsOnDate(selectedDate);
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Agenda Kegiatan',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: dark,
+                  ],
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(
-                '${selectedDate.day} '
-                '${monthNames[selectedDate.month - 1]} '
-                '${selectedDate.year}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: muted,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 11,
-            vertical: 7,
-          ),
-          decoration: BoxDecoration(
-            color: const Color(0xFFE6F2EF),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Text(
-            '${selectedPrograms.length} Kegiatan',
-            style: const TextStyle(
-              color: primary,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
+            );
+          },
         ),
       ],
     );
   }
 
-  Widget _buildEmptyAgenda() {
+  Widget _buildAddAgendaCard() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-        vertical: 25,
-      ),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-      ),
-      child: const Column(
-        children: [
-          Icon(
-            Icons.event_available_outlined,
-            size: 38,
-            color: muted,
+        border: Border.all(
+          color: const Color(0xFFEDE2DF),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
           ),
-          SizedBox(height: 10),
-          Text(
-            'Belum Ada Kegiatan',
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Pilih tanggal pada kalender',
             style: TextStyle(
               color: dark,
+              fontSize: 15,
               fontWeight: FontWeight.bold,
-              fontSize: 14,
             ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 2),
           Text(
-            'Tidak ada deadline program kerja pada tanggal ini.',
-            textAlign: TextAlign.center,
+            'Tanggal dipilih: ${_formatDate(_selectedDate)}',
+            style: const TextStyle(
+              color: muted,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Tambah Agenda',
             style: TextStyle(
               color: muted,
               fontSize: 12,
-              height: 1.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          TextField(
+            controller: _agendaController,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'Judul agenda kegiatan',
+              hintStyle: const TextStyle(
+                color: Colors.grey,
+                fontSize: 14,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 11,
+                vertical: 10,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(11),
+                borderSide: const BorderSide(color: border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(11),
+                borderSide: const BorderSide(color: border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(11),
+                borderSide: const BorderSide(
+                  color: primary,
+                  width: 1.4,
+                ),
+              ),
+            ),
+            onSubmitted: (_) {
+              if (!_isSaving) _addAgenda();
+            },
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton(
+              onPressed: _isSaving ? null : _addAgenda,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+              child: _isSaving
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Text(
+                      '+ Tambah Agenda',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -490,346 +548,169 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  Widget _buildAgendaCard(ProgramModel program) {
-    final color = statusColor(program.status);
+  Widget _buildSelectedAgendas() {
+    if (_selectedAgendas.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 9),
+        child: Text(
+          'Belum ada agenda pada tanggal ini.',
+          style: TextStyle(
+            color: muted,
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: _selectedAgendas.map((agenda) {
+        return _buildAgendaItem(agenda);
+      }).toList(),
+    );
+  }
+
+  Widget _buildMonthlyAgendas() {
+    if (_monthlyAgendas.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 10),
+        child: Text(
+          'Belum ada agenda untuk bulan ini.',
+          style: TextStyle(
+            color: muted,
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: _monthlyAgendas.map((agenda) {
+        return _buildAgendaItem(agenda);
+      }).toList(),
+    );
+  }
+
+  Widget _buildAgendaItem(Map<String, dynamic> agenda) {
+    final date = DateTime.parse(agenda['date'] as String);
+    final id = agenda['id'] as int;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(top: 9),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: primary.withValues(alpha: 0.12),
+          color: const Color(0xFFEDE2DF),
         ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 4,
-            height: 85,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
-              color: primary,
+              color: const Color(0xFFE8F0EC),
               borderRadius: BorderRadius.circular(10),
             ),
+            child: Center(
+              child: Text(
+                '${date.day}',
+                style: const TextStyle(
+                  color: primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
           ),
-
-          const SizedBox(width: 12),
-
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  program.name,
+                  agenda['title'] as String? ?? '',
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
                     color: dark,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-
-                const SizedBox(height: 8),
-
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.account_balance_outlined,
-                      size: 14,
-                      color: muted,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        program.department,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 6),
-
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.person_outline,
-                      size: 14,
-                      color: muted,
-                    ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: Text(
-                        program.responsible,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 9),
-
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    program.status,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatDate(date),
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 11,
                   ),
                 ),
               ],
             ),
           ),
-
-          const Icon(
-            Icons.calendar_today_outlined,
-            color: primary,
-            size: 18,
+          IconButton(
+            tooltip: 'Hapus agenda',
+            onPressed: () => _deleteAgenda(id),
+            icon: const Icon(
+              Icons.delete_outline,
+              color: Colors.redAccent,
+              size: 19,
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDepartmentInfo() {
-    if (isKadep) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE6F2EF),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.account_balance_outlined,
-              color: primary,
-              size: 18,
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                'Kalender Departemen ${widget.department}',
-                style: const TextStyle(
-                  color: primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (isBPH) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE6F2EF),
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: const Row(
-          children: [
-            Icon(
-              Icons.groups_outlined,
-              color: primary,
-              size: 18,
-            ),
-            SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                'Kalender seluruh departemen DEMA',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return const SizedBox.shrink();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final selectedPrograms = programsOnDate(selectedDate);
-
     return Scaffold(
       backgroundColor: background,
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: primary,
+        foregroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: dark),
+        automaticallyImplyLeading: false,
         title: const Text(
-          'Kalender',
+          'Kalender Kegiatan',
           style: TextStyle(
-            color: dark,
+            color: Colors.white,
+            fontSize: 16,
             fontWeight: FontWeight.bold,
-            fontSize: 18,
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: goToToday,
-            child: const Text(
-              'Hari ini',
-              style: TextStyle(
-                color: primary,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: loadPrograms,
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: primary,
-            ),
-            tooltip: 'Muat ulang',
-          ),
-        ],
       ),
-
       body: SafeArea(
-        child: isLoading
+        child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(
                   color: primary,
                 ),
               )
-            : errorMessage != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: Colors.red,
-                            size: 40,
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Gagal Memuat Kalender',
-                            style: TextStyle(
-                              color: dark,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-                          ElevatedButton(
-                            onPressed: loadPrograms,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primary,
-                              foregroundColor: Colors.white,
-                            ),
-                            child: const Text('Coba Lagi'),
-                          ),
-                        ],
+            : RefreshIndicator(
+                color: primary,
+                onRefresh: _loadAgendas,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 25),
+                  children: [
+                    _buildCalendarHeader(),
+                    const SizedBox(height: 9),
+                    _buildCalendarGrid(),
+                    const SizedBox(height: 9),
+                    _buildAddAgendaCard(),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Agenda Bulan Ini',
+                      style: TextStyle(
+                        color: dark,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  )
-                : RefreshIndicator(
-                    onRefresh: loadPrograms,
-                    color: primary,
-                    child: ListView(
-                      physics:
-                          const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(18),
-                      children: [
-                        const Text(
-                          'Jadwal Program Kerja',
-                          style: TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                            color: dark,
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        Text(
-                          isKadep
-                              ? 'Pantau jadwal dan deadline program kerja departemen ${widget.department}.'
-                              : isBPH
-                                  ? 'Pantau jadwal program kerja seluruh departemen DEMA.'
-                                  : 'Lihat jadwal dan deadline program kerja DEMA FST.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: muted,
-                            height: 1.5,
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        _buildDepartmentInfo(),
-
-                        const SizedBox(height: 16),
-
-                        _buildMonthHeader(),
-
-                        const SizedBox(height: 14),
-
-                        _buildCalendarLegend(),
-
-                        const SizedBox(height: 12),
-
-                        _buildCalendarGrid(),
-
-                        const SizedBox(height: 24),
-
-                        _buildSelectedDateHeader(),
-
-                        const SizedBox(height: 13),
-
-                        if (selectedPrograms.isEmpty)
-                          _buildEmptyAgenda()
-                        else
-                          ...selectedPrograms.map(
-                            _buildAgendaCard,
-                          ),
-
-                        const SizedBox(height: 30),
-                      ],
-                    ),
-                  ),
+                    _buildMonthlyAgendas(),
+                  ],
+                ),
+              ),
       ),
     );
   }
