@@ -12,6 +12,8 @@ class ProgramModel {
   final String obstacle;
   final int progress;
   final DateTime createdAt;
+  final String evaluationNote;
+  final String improvementRecommendation;
 
   ProgramModel({
     required this.id,
@@ -27,6 +29,8 @@ class ProgramModel {
     this.obstacle = '',
     this.progress = 0,
     required this.createdAt,
+    this.evaluationNote = '',
+    this.improvementRecommendation = '',
   });
 
   Map<String, dynamic> toMap() {
@@ -44,6 +48,8 @@ class ProgramModel {
       'obstacle': obstacle,
       'progress': progress,
       'createdAt': createdAt.toIso8601String(),
+      'evaluationNote': evaluationNote,
+      'improvementRecommendation': improvementRecommendation,
     };
   }
 
@@ -62,6 +68,9 @@ class ProgramModel {
       obstacle: map['obstacle'] as String? ?? '',
       progress: (map['progress'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.parse(map['createdAt'] as String),
+      evaluationNote: map['evaluationNote'] as String? ?? '',
+      improvementRecommendation:
+          map['improvementRecommendation'] as String? ?? '',
     );
   }
 
@@ -76,6 +85,8 @@ class ProgramModel {
     String? status,
     String? obstacle,
     int? progress,
+    String? evaluationNote,
+    String? improvementRecommendation,
   }) {
     return ProgramModel(
       id: id,
@@ -91,6 +102,9 @@ class ProgramModel {
       obstacle: obstacle ?? this.obstacle,
       progress: progress ?? this.progress,
       createdAt: createdAt,
+      evaluationNote: evaluationNote ?? this.evaluationNote,
+      improvementRecommendation:
+          improvementRecommendation ?? this.improvementRecommendation,
     );
   }
 }

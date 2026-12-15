@@ -23,8 +23,10 @@ class _LoginPageState extends State<LoginPage> {
   bool _isLoading = false;
 
   static const Color primary = Color(0xFF176B5B);
+  static const Color darkGreen = Color(0xFF104B35);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
+  static const Color background = Color(0xFFFBF3EF);
 
   @override
   void dispose() {
@@ -33,21 +35,14 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  // PROSES LOGIN
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
     try {
-      // Membuat akun awal jika belum tersedia.
       await AuthService.initializeAccounts();
 
-      // Memeriksa username dan password.
       final user = await AuthService.login(
         _usernameController.text,
         _passwordController.text,
@@ -55,7 +50,6 @@ class _LoginPageState extends State<LoginPage> {
 
       if (!mounted) return;
 
-      // Jika akun tidak ditemukan atau password salah.
       if (user == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -66,28 +60,24 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
-      // Memastikan peran akun sesuai dengan halaman login.
       if (user.role != widget.role) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Akun ini bukan akun ${widget.role}.',
-            ),
+            content: Text('Akun ini bukan akun ${widget.role}.'),
             backgroundColor: Colors.red,
           ),
         );
         return;
       }
 
-      // Masuk ke dashboard sesuai akun.
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-            builder: (context) => DashboardPage(
+          builder: (context) => DashboardPage(
             role: user.role,
             department: user.department,
             username: user.username,
-            ),
+          ),
         ),
       );
     } catch (e) {
@@ -101,228 +91,242 @@ class _LoginPageState extends State<LoginPage> {
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        setState(() => _isLoading = false);
       }
     }
+  }
+
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: Color(0xFFAAA5A3),
+        fontSize: 13,
+      ),
+      filled: true,
+      fillColor: background,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: 16,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: primary,
+          width: 1.3,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: Colors.red,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF5F7F8),
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            color: dark,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
-
+      backgroundColor: darkGreen,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // LOGO APLIKASI
-                  Center(
-                    child: Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(
-                        Icons.account_balance,
-                        color: Colors.white,
-                        size: 38,
-                      ),
-                    ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 28,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.of(context).size.height - 56,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox(height: 30),
+
+                const Text(
+                  'D-Plan',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 38,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.8,
                   ),
+                ),
 
-                  const SizedBox(height: 28),
+                const SizedBox(height: 7),
 
-                  // JUDUL LOGIN
-                  Center(
-                    child: Text(
-                      'Login ${widget.role}',
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                        color: dark,
-                      ),
-                    ),
+                const Text(
+                  'Manajemen Program Kerja DEMA FST\n'
+                  'UIN Imam Bonjol Padang',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    height: 1.5,
                   ),
+                ),
 
-                  const SizedBox(height: 8),
+                const SizedBox(height: 34),
 
-                  const Center(
-                    child: Text(
-                      'Silakan masuk untuk mengakses D-Plan',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: muted,
-                      ),
-                    ),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
                   ),
-
-                  const SizedBox(height: 36),
-
-                  // INPUT USERNAME
-                  const Text(
-                    'Username',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: dark,
-                    ),
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  TextFormField(
-                    controller: _usernameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      hintText: 'Masukkan username',
-                      prefixIcon: const Icon(
-                        Icons.person_outline,
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null ||
-                          value.trim().isEmpty) {
-                        return 'Username tidak boleh kosong';
-                      }
-
-                      return null;
-                    },
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // INPUT PASSWORD
-                  const Text(
-                    'Password',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: dark,
-                    ),
-                  ),
-
-                  const SizedBox(height: 9),
-
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) {
-                      if (!_isLoading) {
-                        _login();
-                      }
-                    },
-                    decoration: InputDecoration(
-                      hintText: 'Masukkan password',
-                      prefixIcon: const Icon(
-                        Icons.lock_outline,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Selamat Datang!',
+                          style: TextStyle(
+                            color: primary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _obscurePassword =
-                                !_obscurePassword;
-                          });
-                        },
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password tidak boleh kosong';
-                      }
 
-                      return null;
-                    },
-                  ),
+                        const SizedBox(height: 7),
 
-                  const SizedBox(height: 28),
-
-                  // TOMBOL MASUK
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed:
-                          _isLoading ? null : _login,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            primary.withValues(alpha: 0.6),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(12),
+                        Text(
+                          widget.role == 'BPH'
+                              ? 'Masuk sebagai BPH'
+                              : 'Masuk sebagai Kepala Departemen',
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 12,
+                          ),
                         ),
-                      ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text(
-                              'Masuk',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+
+                        const SizedBox(height: 25),
+
+                        const Text(
+                          'Email / Username',
+                          style: TextStyle(
+                            color: dark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+
+                        const SizedBox(height: 9),
+
+                        TextFormField(
+                          controller: _usernameController,
+                          textInputAction: TextInputAction.next,
+                          decoration: _inputDecoration(
+                            'aura@demafst.id',
+                          ),
+                          validator: (value) {
+                            if (value == null ||
+                                value.trim().isEmpty) {
+                              return 'Email / Username tidak boleh kosong';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 19),
+
+                        const Text(
+                          'Kata Sandi',
+                          style: TextStyle(
+                            color: dark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+
+                        const SizedBox(height: 9),
+
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) {
+                            if (!_isLoading) _login();
+                          },
+                          decoration: _inputDecoration(
+                            'Masukkan kata sandi',
+                          ).copyWith(
+                            suffixIcon: IconButton(
+                              onPressed: () {
+                                setState(() {
+                                  _obscurePassword =
+                                      !_obscurePassword;
+                                });
+                              },
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                                color: muted,
+                                size: 20,
                               ),
                             ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return 'Kata sandi tidak boleh kosong';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        const SizedBox(height: 25),
+
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _login,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primary,
+                              foregroundColor: Colors.white,
+                              disabledBackgroundColor:
+                                  primary.withValues(alpha: 0.6),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: _isLoading
+                                ? const SizedBox(
+                                    width: 21,
+                                    height: 21,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Masuk  →',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+                ),
 
-                  const SizedBox(height: 20),
-
-                  // FOOTER
-                  const Center(
-                    child: Text(
-                      'D-Plan | DEMA FST',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                const SizedBox(height: 30),
+              ],
             ),
           ),
         ),

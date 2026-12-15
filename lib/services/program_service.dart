@@ -7,7 +7,6 @@ class ProgramService {
   static final StoreRef<String, Map<String, dynamic>> _programStore =
       stringMapStoreFactory.store('programs');
 
-  // Menambahkan program hanya untuk departemen pemiliknya.
   static Future<void> addProgram(
     ProgramModel program, {
     required String department,
@@ -33,7 +32,6 @@ class ProgramService {
     );
   }
 
-  // Mengambil program milik satu departemen.
   static Future<List<ProgramModel>> getProgramsByDepartment(
     String department,
   ) async {
@@ -43,9 +41,7 @@ class ProgramService {
       db,
       finder: Finder(
         filter: Filter.equals('department', department),
-        sortOrders: [
-          SortOrder('createdAt', false),
-        ],
+        sortOrders: [SortOrder('createdAt', false)],
       ),
     );
 
@@ -54,16 +50,13 @@ class ProgramService {
         .toList();
   }
 
-  // BPH dan halaman publik dapat membaca seluruh program.
   static Future<List<ProgramModel>> getAllPrograms() async {
     final db = await DatabaseService.database;
 
     final records = await _programStore.find(
       db,
       finder: Finder(
-        sortOrders: [
-          SortOrder('createdAt', false),
-        ],
+        sortOrders: [SortOrder('createdAt', false)],
       ),
     );
 
@@ -72,7 +65,45 @@ class ProgramService {
         .toList();
   }
 
-  // Memperbarui program hanya jika departemennya sesuai.
+  static Future<ProgramModel?> getProgramById(String id) async {
+    final db = await DatabaseService.database;
+    final data = await _programStore.record(id).get(db);
+
+    if (data == null) return null;
+
+    return ProgramModel.fromMap(data);
+  }
+
+  static Future<void> saveBphEvaluation({
+    required String id,
+    required String role,
+    required String evaluationNote,
+    required String improvementRecommendation,
+  }) async {
+    if (role != 'BPH') {
+      throw StateError(
+        'Hanya BPH yang dapat mengisi evaluasi program.',
+      );
+    }
+
+    final db = await DatabaseService.database;
+    final record = _programStore.record(id);
+    final existingProgram = await record.get(db);
+
+    if (existingProgram == null) {
+      throw StateError('Program kerja tidak ditemukan.');
+    }
+
+    // Hanya mengubah data evaluasi, bukan seluruh data program.
+    final updatedProgram = Map<String, dynamic>.from(existingProgram);
+
+    updatedProgram['evaluationNote'] = evaluationNote.trim();
+    updatedProgram['improvementRecommendation'] =
+        improvementRecommendation.trim();
+
+    await record.put(db, updatedProgram);
+  }
+
   static Future<void> updateProgram(
     ProgramModel program, {
     required String department,
@@ -102,7 +133,6 @@ class ProgramService {
     );
   }
 
-  // Menghapus program hanya jika departemennya sesuai.
   static Future<void> deleteProgram(
     String id, {
     required String department,

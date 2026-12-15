@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/program_model.dart';
+import '../../services/program_service.dart';
 import 'edit_program_page.dart';
 
 class ProgramDetailPage extends StatefulWidget {
@@ -26,13 +27,36 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
 
   late ProgramModel program;
 
+  final TextEditingController evaluationController =
+      TextEditingController();
+
+  final TextEditingController recommendationController =
+      TextEditingController();
+
+  bool isSavingEvaluation = false;
+
+  bool get isBPH => widget.role == 'BPH';
+  bool get isKadep => widget.role == 'Kadep';
+
   @override
   void initState() {
     super.initState();
     program = widget.program;
+    _fillEvaluationForm();
   }
 
-  bool get isKadep => widget.role == 'Kadep';
+  void _fillEvaluationForm() {
+    evaluationController.text = program.evaluationNote;
+    recommendationController.text =
+        program.improvementRecommendation;
+  }
+
+  @override
+  void dispose() {
+    evaluationController.dispose();
+    recommendationController.dispose();
+    super.dispose();
+  }
 
   Color get statusColor {
     switch (program.status) {
@@ -56,10 +80,6 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
       default:
         return 0.0;
     }
-  }
-
-  String get progressLabel {
-    return '${(progressValue * 100).round()}%';
   }
 
   String formatDate(DateTime date) {
@@ -92,7 +112,75 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
     );
 
     if (result == true && mounted) {
-      Navigator.pop(context, true);
+      final updated = await ProgramService.getProgramById(program.id);
+
+      if (updated != null && mounted) {
+        setState(() {
+          program = updated;
+        });
+      }
+    }
+  }
+
+  Future<void> saveEvaluation() async {
+    if (!isBPH || isSavingEvaluation) return;
+
+    if (evaluationController.text.trim().isEmpty &&
+        recommendationController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Isi catatan evaluasi atau rekomendasi perbaikan terlebih dahulu.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isSavingEvaluation = true;
+    });
+
+    try {
+      await ProgramService.saveBphEvaluation(
+        id: program.id,
+        role: widget.role,
+        evaluationNote: evaluationController.text,
+        improvementRecommendation:
+            recommendationController.text,
+      );
+
+      final updated = await ProgramService.getProgramById(program.id);
+
+      if (!mounted) return;
+
+      if (updated != null) {
+        setState(() {
+          program = updated;
+        });
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Evaluasi BPH berhasil disimpan.'),
+          backgroundColor: primary,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan evaluasi: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSavingEvaluation = false;
+        });
+      }
     }
   }
 
@@ -116,7 +204,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
     required String value,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -132,11 +220,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
               color: primary.withValues(alpha: 0.09),
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(
-              icon,
-              color: primary,
-              size: 19,
-            ),
+            child: Icon(icon, color: primary, size: 19),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -239,13 +323,10 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
             children: [
               const Text(
                 'Status Program Kerja',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: muted, fontSize: 12),
               ),
               Text(
-                progressLabel,
+                '${(progressValue * 100).round()}%',
                 style: TextStyle(
                   color: statusColor,
                   fontWeight: FontWeight.bold,
@@ -267,11 +348,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.circle,
-                  size: 9,
-                  color: statusColor,
-                ),
+                Icon(Icons.circle, size: 9, color: statusColor),
                 const SizedBox(width: 8),
                 Text(
                   program.status,
@@ -291,9 +368,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
               value: progressValue,
               minHeight: 8,
               backgroundColor: const Color(0xFFE8EEEC),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                statusColor,
-              ),
+              valueColor: AlwaysStoppedAnimation<Color>(statusColor),
             ),
           ),
         ],
@@ -325,9 +400,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
             hasObstacle
                 ? Icons.warning_amber_rounded
                 : Icons.check_circle_outline,
-            color: hasObstacle
-                ? Colors.orange.shade800
-                : primary,
+            color: hasObstacle ? Colors.orange.shade800 : primary,
             size: 21,
           ),
           const SizedBox(width: 11),
@@ -362,6 +435,174 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
     );
   }
 
+  Widget buildEvaluationInformation() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Catatan Evaluasi BPH',
+            style: TextStyle(
+              color: dark,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            program.evaluationNote.trim().isEmpty
+                ? 'Belum ada catatan evaluasi.'
+                : program.evaluationNote,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+          const Divider(height: 25),
+          const Text(
+            'Rekomendasi Perbaikan',
+            style: TextStyle(
+              color: dark,
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            program.improvementRecommendation.trim().isEmpty
+                ? 'Belum ada rekomendasi perbaikan.'
+                : program.improvementRecommendation,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget evaluationInput({
+    required String label,
+    required String hint,
+    required TextEditingController controller,
+    required int maxLines,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: dark,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: controller,
+          maxLines: maxLines,
+          minLines: maxLines,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(
+              color: Color(0xFFAAAAAA),
+              fontSize: 12,
+            ),
+            filled: true,
+            fillColor: const Color(0xFFF8FAF9),
+            contentPadding: const EdgeInsets.all(13),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE1E8E5)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: Color(0xFFE1E8E5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: primary),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget buildBphEvaluationForm() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          evaluationInput(
+            label: 'Catatan Evaluasi',
+            hint: 'Tuliskan hasil evaluasi program kerja...',
+            controller: evaluationController,
+            maxLines: 4,
+          ),
+          const SizedBox(height: 16),
+          evaluationInput(
+            label: 'Rekomendasi Perbaikan',
+            hint: 'Tuliskan saran atau rekomendasi perbaikan...',
+            controller: recommendationController,
+            maxLines: 4,
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              onPressed: isSavingEvaluation ? null : saveEvaluation,
+              icon: isSavingEvaluation
+                  ? const SizedBox(
+                      width: 17,
+                      height: 17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.save_outlined, size: 18),
+              label: Text(
+                isSavingEvaluation
+                    ? 'Menyimpan...'
+                    : 'Simpan Evaluasi',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -384,41 +625,34 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
           children: [
             buildHeader(),
-
             const SizedBox(height: 22),
 
             sectionTitle('Informasi Program'),
-
             informationCard(
               icon: Icons.account_balance_outlined,
               label: 'Departemen',
               value: program.department,
             ),
-
             informationCard(
               icon: Icons.person_outline,
               label: 'Penanggung Jawab',
               value: program.responsible,
             ),
-
             informationCard(
               icon: Icons.access_time_outlined,
               label: 'Waktu Kegiatan',
               value: program.activityTime,
             ),
-
             informationCard(
               icon: Icons.groups_outlined,
               label: 'Sasaran Kegiatan',
               value: program.audience,
             ),
-
             informationCard(
               icon: Icons.flag_outlined,
               label: 'Target Kegiatan',
               value: program.target,
             ),
-
             informationCard(
               icon: Icons.calendar_month_outlined,
               label: 'Deadline Program',
@@ -426,16 +660,34 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
             ),
 
             const SizedBox(height: 10),
-
             sectionTitle('Perkembangan Program'),
-
             buildStatusCard(),
 
             const SizedBox(height: 16),
-
-            sectionTitle('Kendala dan Catatan'),
-
+            sectionTitle('Kendala Program'),
             buildObstacleCard(),
+
+            const SizedBox(height: 22),
+            sectionTitle('Catatan Evaluasi dan Rekomendasi BPH'),
+            buildEvaluationInformation(),
+
+            if (isBPH) ...[
+              const SizedBox(height: 22),
+              sectionTitle('Evaluasi BPH'),
+              buildBphEvaluationForm(),
+            ],
+
+            if (isKadep) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Evaluasi ini hanya dapat diubah oleh BPH.',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
 
             if (isKadep) ...[
               const SizedBox(height: 25),
