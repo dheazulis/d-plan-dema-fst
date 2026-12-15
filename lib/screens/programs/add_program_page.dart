@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../models/program_model.dart';
 import '../../services/program_service.dart';
 
@@ -21,6 +22,8 @@ class _AddProgramPageState extends State<AddProgramPage> {
   final _descriptionController = TextEditingController();
   final _responsibleController = TextEditingController();
   final _targetController = TextEditingController();
+  final _timeController = TextEditingController();
+  final _audienceController = TextEditingController();
 
   DateTime? _deadline;
   bool _isLoading = false;
@@ -35,6 +38,8 @@ class _AddProgramPageState extends State<AddProgramPage> {
     _descriptionController.dispose();
     _responsibleController.dispose();
     _targetController.dispose();
+    _timeController.dispose();
+    _audienceController.dispose();
     super.dispose();
   }
 
@@ -42,14 +47,12 @@ class _AddProgramPageState extends State<AddProgramPage> {
     final selectedDate = await showDatePicker(
       context: context,
       initialDate: DateTime.now(),
-      firstDate: DateTime.now(),
+      firstDate: DateTime(2020),
       lastDate: DateTime(2035),
     );
 
     if (selectedDate != null) {
-      setState(() {
-        _deadline = selectedDate;
-      });
+      setState(() => _deadline = selectedDate);
     }
   }
 
@@ -65,9 +68,7 @@ class _AddProgramPageState extends State<AddProgramPage> {
       return;
     }
 
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() => _isLoading = true);
 
     try {
       final program = ProgramModel(
@@ -77,14 +78,19 @@ class _AddProgramPageState extends State<AddProgramPage> {
         department: widget.department,
         responsible: _responsibleController.text.trim(),
         target: _targetController.text.trim(),
+        activityTime: _timeController.text.trim(),
+        audience: _audienceController.text.trim(),
         deadline: _deadline!,
+        status: 'Belum Dimulai',
+        obstacle: '',
+        progress: 0,
         createdAt: DateTime.now(),
       );
 
-        await ProgramService.addProgram(
+      await ProgramService.addProgram(
         program,
         department: widget.department,
-        );
+      );
 
       if (!mounted) return;
 
@@ -100,17 +106,10 @@ class _AddProgramPageState extends State<AddProgramPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan program: $e'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('Gagal menyimpan program: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -179,7 +178,6 @@ class _AddProgramPageState extends State<AddProgramPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // INFORMASI DEPARTEMEN
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
@@ -227,7 +225,6 @@ class _AddProgramPageState extends State<AddProgramPage> {
                   hint: 'Masukkan nama program kerja',
                   controller: _nameController,
                 ),
-
                 const SizedBox(height: 20),
 
                 _buildTextField(
@@ -236,7 +233,20 @@ class _AddProgramPageState extends State<AddProgramPage> {
                   controller: _descriptionController,
                   maxLines: 3,
                 ),
+                const SizedBox(height: 20),
 
+                _buildTextField(
+                  label: 'Waktu Kegiatan',
+                  hint: 'Contoh: 08.00–12.00 WIB',
+                  controller: _timeController,
+                ),
+                const SizedBox(height: 20),
+
+                _buildTextField(
+                  label: 'Sasaran Kegiatan',
+                  hint: 'Contoh: Mahasiswa aktif FST',
+                  controller: _audienceController,
+                ),
                 const SizedBox(height: 20),
 
                 _buildTextField(
@@ -244,7 +254,6 @@ class _AddProgramPageState extends State<AddProgramPage> {
                   hint: 'Nama penanggung jawab',
                   controller: _responsibleController,
                 ),
-
                 const SizedBox(height: 20),
 
                 _buildTextField(
@@ -262,7 +271,6 @@ class _AddProgramPageState extends State<AddProgramPage> {
                     color: dark,
                   ),
                 ),
-
                 const SizedBox(height: 8),
 
                 InkWell(
@@ -288,9 +296,7 @@ class _AddProgramPageState extends State<AddProgramPage> {
                                 ? 'Pilih tanggal deadline'
                                 : '${_deadline!.day}/${_deadline!.month}/${_deadline!.year}',
                             style: TextStyle(
-                              color: _deadline == null
-                                  ? Colors.grey
-                                  : dark,
+                              color: _deadline == null ? Colors.grey : dark,
                             ),
                           ),
                         ),

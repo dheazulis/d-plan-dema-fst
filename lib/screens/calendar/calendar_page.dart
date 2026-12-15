@@ -28,22 +28,42 @@ class _CalendarPageState extends State<CalendarPage> {
 
   List<ProgramModel> programs = [];
   bool isLoading = true;
+  String? errorMessage;
 
   final List<String> monthNames = [
-    'Januari', 'Februari', 'Maret', 'April',
-    'Mei', 'Juni', 'Juli', 'Agustus',
-    'September', 'Oktober', 'November', 'Desember',
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
   ];
 
   final List<String> weekdays = [
-    'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min',
+    'Sen',
+    'Sel',
+    'Rab',
+    'Kam',
+    'Jum',
+    'Sab',
+    'Min',
   ];
+
+  bool get isKadep => widget.role == 'Kadep';
+  bool get isBPH => widget.role == 'BPH';
 
   @override
   void initState() {
     super.initState();
 
     final now = DateTime.now();
+
     displayedMonth = DateTime(now.year, now.month);
     selectedDate = DateTime(now.year, now.month, now.day);
 
@@ -51,50 +71,39 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> loadPrograms() async {
-    setState(() {
-      isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
 
     try {
-      if (widget.role == 'Kadep') {
-        programs = await ProgramService.getProgramsByDepartment(
+      List<ProgramModel> loadedPrograms;
+
+      if (isKadep) {
+        loadedPrograms =
+            await ProgramService.getProgramsByDepartment(
           widget.department,
         );
       } else {
-        programs = await ProgramService.getAllPrograms();
+        loadedPrograms = await ProgramService.getAllPrograms();
       }
-    } catch (e) {
-      debugPrint('Gagal memuat kalender: $e');
-    }
 
-    if (mounted) {
+      if (!mounted) return;
+
       setState(() {
+        programs = loadedPrograms;
         isLoading = false;
       });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+        errorMessage = e.toString();
+      });
     }
-  }
-
-  DateTime? parseDeadline(String value) {
-    final parsed = DateTime.tryParse(value);
-
-    if (parsed != null) {
-      return DateTime(parsed.year, parsed.month, parsed.day);
-    }
-
-    // Mendukung format tanggal dd/MM/yyyy
-    final parts = value.split('/');
-
-    if (parts.length == 3) {
-      final day = int.tryParse(parts[0]);
-      final month = int.tryParse(parts[1]);
-      final year = int.tryParse(parts[2]);
-
-      if (day != null && month != null && year != null) {
-        return DateTime(year, month, day);
-      }
-    }
-
-    return null;
   }
 
   bool sameDate(DateTime a, DateTime b) {
@@ -103,11 +112,16 @@ class _CalendarPageState extends State<CalendarPage> {
         a.day == b.day;
   }
 
+  DateTime dateOnly(DateTime date) {
+    return DateTime(date.year, date.month, date.day);
+  }
+
   List<ProgramModel> programsOnDate(DateTime date) {
     return programs.where((program) {
-      final deadline = parseDeadline(program.deadline.toString());
-
-      return deadline != null && sameDate(deadline, date);
+      return sameDate(
+        dateOnly(program.deadline),
+        dateOnly(date),
+      );
     }).toList();
   }
 
@@ -126,8 +140,121 @@ class _CalendarPageState extends State<CalendarPage> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  void goToToday() {
+    final now = DateTime.now();
+
+    setState(() {
+      displayedMonth = DateTime(now.year, now.month);
+      selectedDate = DateTime(now.year, now.month, now.day);
+    });
+  }
+
+  Color statusColor(String status) {
+    switch (status) {
+      case 'Selesai':
+        return Colors.green;
+      case 'Sedang Berjalan':
+      case 'Berjalan':
+        return Colors.blue;
+      default:
+        return Colors.orange;
+    }
+  }
+
+  Widget _buildMonthHeader() {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 16,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            onPressed: () => changeMonth(-1),
+            icon: const Icon(Icons.chevron_left_rounded),
+            color: primary,
+            iconSize: 30,
+          ),
+
+          Column(
+            children: [
+              Text(
+                monthNames[displayedMonth.month - 1],
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: dark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                displayedMonth.year.toString(),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+
+          IconButton(
+            onPressed: () => changeMonth(1),
+            icon: const Icon(Icons.chevron_right_rounded),
+            color: primary,
+            iconSize: 30,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCalendarLegend() {
+    return Row(
+      children: [
+        Container(
+          width: 9,
+          height: 9,
+          decoration: const BoxDecoration(
+            color: primary,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 7),
+        const Text(
+          'Deadline program kerja',
+          style: TextStyle(
+            color: muted,
+            fontSize: 11,
+          ),
+        ),
+        const Spacer(),
+        Container(
+          width: 9,
+          height: 9,
+          decoration: BoxDecoration(
+            color: primary.withValues(alpha: 0.15),
+            shape: BoxShape.circle,
+            border: Border.all(color: primary),
+          ),
+        ),
+        const SizedBox(width: 7),
+        const Text(
+          'Hari ini',
+          style: TextStyle(
+            color: muted,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCalendarGrid() {
     final firstDay = DateTime(
       displayedMonth.year,
       displayedMonth.month,
@@ -144,327 +271,566 @@ class _CalendarPageState extends State<CalendarPage> {
     final startOffset = firstDay.weekday - 1;
     final totalCells = ((startOffset + totalDays + 6) ~/ 7) * 7;
 
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: weekdays.map((day) {
+              return Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                    ),
+                    child: Text(
+                      day,
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: totalCells,
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              childAspectRatio: 0.85,
+            ),
+            itemBuilder: (context, index) {
+              final dayNumber = index - startOffset + 1;
+
+              if (dayNumber < 1 || dayNumber > totalDays) {
+                return const SizedBox();
+              }
+
+              final date = DateTime(
+                displayedMonth.year,
+                displayedMonth.month,
+                dayNumber,
+              );
+
+              final isSelected = sameDate(date, selectedDate);
+
+              final isToday = sameDate(
+                date,
+                DateTime.now(),
+              );
+
+              final hasDeadline =
+                  programsOnDate(date).isNotEmpty;
+
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    selectedDate = date;
+                  });
+                },
+                child: Container(
+                  margin: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? primary
+                        : isToday
+                            ? primary.withValues(alpha: 0.10)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    border: isToday && !isSelected
+                        ? Border.all(
+                            color: primary.withValues(alpha: 0.4),
+                          )
+                        : null,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        dayNumber.toString(),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isSelected ? Colors.white : dark,
+                          fontWeight: isSelected || isToday
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+
+                      const SizedBox(height: 5),
+
+                      if (hasDeadline)
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.white
+                                : primary,
+                            shape: BoxShape.circle,
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 5),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectedDateHeader() {
+    final selectedPrograms = programsOnDate(selectedDate);
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Agenda Kegiatan',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: dark,
+                ),
+              ),
+              const SizedBox(height: 5),
+              Text(
+                '${selectedDate.day} '
+                '${monthNames[selectedDate.month - 1]} '
+                '${selectedDate.year}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 11,
+            vertical: 7,
+          ),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE6F2EF),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            '${selectedPrograms.length} Kegiatan',
+            style: const TextStyle(
+              color: primary,
+              fontWeight: FontWeight.bold,
+              fontSize: 11,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyAgenda() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 20,
+        vertical: 25,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Column(
+        children: [
+          Icon(
+            Icons.event_available_outlined,
+            size: 38,
+            color: muted,
+          ),
+          SizedBox(height: 10),
+          Text(
+            'Belum Ada Kegiatan',
+            style: TextStyle(
+              color: dark,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Tidak ada deadline program kerja pada tanggal ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: muted,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAgendaCard(ProgramModel program) {
+    final color = statusColor(program.status);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: primary.withValues(alpha: 0.12),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 4,
+            height: 85,
+            decoration: BoxDecoration(
+              color: primary,
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  program.name,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: dark,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.account_balance_outlined,
+                      size: 14,
+                      color: muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        program.department,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 6),
+
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.person_outline,
+                      size: 14,
+                      color: muted,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        program.responsible,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 9),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    program.status,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: color,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Icon(
+            Icons.calendar_today_outlined,
+            color: primary,
+            size: 18,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDepartmentInfo() {
+    if (isKadep) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE6F2EF),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.account_balance_outlined,
+              color: primary,
+              size: 18,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Kalender Departemen ${widget.department}',
+                style: const TextStyle(
+                  color: primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (isBPH) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE6F2EF),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: const Row(
+          children: [
+            Icon(
+              Icons.groups_outlined,
+              color: primary,
+              size: 18,
+            ),
+            SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                'Kalender seluruh departemen DEMA',
+                style: TextStyle(
+                  color: primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selectedPrograms = programsOnDate(selectedDate);
 
     return Scaffold(
       backgroundColor: background,
+
       appBar: AppBar(
-        title: const Text(
-          'Kalender Program Kerja',
-          style: TextStyle(
-            color: dark,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: dark),
+        title: const Text(
+          'Kalender',
+          style: TextStyle(
+            color: dark,
+            fontWeight: FontWeight.bold,
+            fontSize: 18,
+          ),
+        ),
         actions: [
+          TextButton(
+            onPressed: goToToday,
+            child: const Text(
+              'Hari ini',
+              style: TextStyle(
+                color: primary,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
           IconButton(
             onPressed: loadPrograms,
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: primary,
+            ),
+            tooltip: 'Muat ulang',
           ),
         ],
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: loadPrograms,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  // HEADER BULAN
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 18,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          onPressed: () => changeMonth(-1),
-                          icon: const Icon(Icons.chevron_left),
-                          color: primary,
-                        ),
-                        Column(
-                          children: [
-                            Text(
-                              monthNames[displayedMonth.month - 1],
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: dark,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              displayedMonth.year.toString(),
-                              style: const TextStyle(
-                                color: muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                        IconButton(
-                          onPressed: () => changeMonth(1),
-                          icon: const Icon(Icons.chevron_right),
-                          color: primary,
-                        ),
-                      ],
-                    ),
-                  ),
 
-                  const SizedBox(height: 16),
-
-                  // KETERANGAN
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: const BoxDecoration(
-                            color: primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Ada deadline program kerja',
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  // GRID KALENDER
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: weekdays.map((day) {
-                            return Expanded(
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                  child: Text(
-                                    day,
-                                    style: const TextStyle(
-                                      color: muted,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-
-                        GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: totalCells,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 7,
-                            childAspectRatio: 0.85,
-                          ),
-                          itemBuilder: (context, index) {
-                            final dayNumber = index - startOffset + 1;
-
-                            if (dayNumber < 1 || dayNumber > totalDays) {
-                              return const SizedBox();
-                            }
-
-                            final date = DateTime(
-                              displayedMonth.year,
-                              displayedMonth.month,
-                              dayNumber,
-                            );
-
-                            final isSelected = sameDate(
-                              date,
-                              selectedDate,
-                            );
-
-                            final isToday = sameDate(
-                              date,
-                              DateTime.now(),
-                            );
-
-                            final hasDeadline =
-                                programsOnDate(date).isNotEmpty;
-
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  selectedDate = date;
-                                });
-                              },
-                              child: Container(
-                                margin: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? primary
-                                      : isToday
-                                          ? primary.withValues(alpha: 0.10)
-                                          : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      dayNumber.toString(),
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? Colors.white
-                                            : dark,
-                                        fontWeight: isSelected ||
-                                                isToday
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    if (hasDeadline)
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : primary,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      )
-                                    else
-                                      const SizedBox(height: 6),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // PROGRAM PADA TANGGAL TERPILIH
-                  Text(
-                    '${selectedDate.day} ${monthNames[selectedDate.month - 1]} ${selectedDate.year}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: dark,
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  if (selectedPrograms.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: const Column(
+      body: SafeArea(
+        child: isLoading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  color: primary,
+                ),
+              )
+            : errorMessage != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.event_available,
-                            size: 36,
-                            color: muted,
+                          const Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 40,
                           ),
-                          SizedBox(height: 10),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Gagal Memuat Kalender',
+                            style: TextStyle(
+                              color: dark,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Text(
-                            'Tidak ada deadline program kerja pada tanggal ini.',
+                            errorMessage!,
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: muted),
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                          ElevatedButton(
+                            onPressed: loadPrograms,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primary,
+                              foregroundColor: Colors.white,
+                            ),
+                            child: const Text('Coba Lagi'),
                           ),
                         ],
                       ),
-                    )
-                  else
-                    ...selectedPrograms.map((program) {
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: primary.withValues(alpha: 0.15),
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: loadPrograms,
+                    color: primary,
+                    child: ListView(
+                      physics:
+                          const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.all(18),
+                      children: [
+                        const Text(
+                          'Jadwal Program Kerja',
+                          style: TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.bold,
+                            color: dark,
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              program.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: dark,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              program.department,
-                              style: const TextStyle(
-                                color: primary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Penanggung jawab: ${program.responsible}',
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Status: ${program.status}',
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+
+                        const SizedBox(height: 6),
+
+                        Text(
+                          isKadep
+                              ? 'Pantau jadwal dan deadline program kerja departemen ${widget.department}.'
+                              : isBPH
+                                  ? 'Pantau jadwal program kerja seluruh departemen DEMA.'
+                                  : 'Lihat jadwal dan deadline program kerja DEMA FST.',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: muted,
+                            height: 1.5,
+                          ),
                         ),
-                      );
-                    }),
-                ],
-              ),
-            ),
+
+                        const SizedBox(height: 16),
+
+                        _buildDepartmentInfo(),
+
+                        const SizedBox(height: 16),
+
+                        _buildMonthHeader(),
+
+                        const SizedBox(height: 14),
+
+                        _buildCalendarLegend(),
+
+                        const SizedBox(height: 12),
+
+                        _buildCalendarGrid(),
+
+                        const SizedBox(height: 24),
+
+                        _buildSelectedDateHeader(),
+
+                        const SizedBox(height: 13),
+
+                        if (selectedPrograms.isEmpty)
+                          _buildEmptyAgenda()
+                        else
+                          ...selectedPrograms.map(
+                            _buildAgendaCard,
+                          ),
+
+                        const SizedBox(height: 30),
+                      ],
+                    ),
+                  ),
+      ),
     );
   }
 }

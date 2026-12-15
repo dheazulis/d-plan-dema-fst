@@ -4,6 +4,7 @@ import '../../models/program_model.dart';
 import '../../services/program_service.dart';
 import 'add_program_page.dart';
 import 'edit_program_page.dart';
+import 'program_detail_page.dart';
 
 class ProgramsPage extends StatefulWidget {
   final String role;
@@ -30,6 +31,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
+  static const Color background = Color(0xFFF5F7F8);
 
   final List<String> departments = [
     'Semua',
@@ -121,6 +123,22 @@ class _ProgramsPageState extends State<ProgramsPage> {
     }
   }
 
+  Future<void> _openProgramDetail(ProgramModel program) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProgramDetailPage(
+          program: program,
+          role: widget.role,
+        ),
+      ),
+    );
+
+    if (result == true && mounted) {
+      await _refreshPrograms();
+    }
+  }
+
   Color _statusColor(String status) {
     switch (status) {
       case 'Selesai':
@@ -158,122 +176,150 @@ class _ProgramsPageState extends State<ProgramsPage> {
   Widget _buildProgramCard(ProgramModel program) {
     final statusColor = _statusColor(program.status);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  program.name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: dark,
+    return InkWell(
+      onTap: () => _openProgramDetail(program),
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    program.name,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: dark,
+                    ),
                   ),
                 ),
-              ),
 
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    program.status,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+
+                if (isKadep) ...[
+                  const SizedBox(width: 4),
+                  IconButton(
+                    onPressed: () => _openEditProgram(program),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: primary,
+                    ),
+                    tooltip: 'Edit program',
+                  ),
+                ],
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            Text(
+              program.description,
+              style: const TextStyle(
+                fontSize: 13,
+                color: muted,
+                height: 1.5,
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+
+            const SizedBox(height: 14),
+
+            _buildInfoRow(
+              Icons.account_balance_outlined,
+              program.department,
+            ),
+
+            const SizedBox(height: 8),
+
+            _buildInfoRow(
+              Icons.person_outline,
+              program.responsible,
+            ),
+
+            const SizedBox(height: 8),
+
+            _buildInfoRow(
+              Icons.flag_outlined,
+              program.target,
+            ),
+
+            const SizedBox(height: 8),
+
+            _buildInfoRow(
+              Icons.calendar_today_outlined,
+              '${program.deadline.day}/'
+              '${program.deadline.month}/'
+              '${program.deadline.year}',
+            ),
+
+            if (program.obstacle.isNotEmpty) ...[
+              const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.orange.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  program.status,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: statusColor,
+                  'Kendala: ${program.obstacle}',
+                  style: const TextStyle(
+                    color: Colors.deepOrange,
+                    fontSize: 12,
                   ),
                 ),
               ),
+            ],
 
-              if (isKadep) ...[
-                const SizedBox(width: 4),
-                IconButton(
-                  onPressed: () => _openEditProgram(program),
-                  icon: const Icon(
-                    Icons.edit_outlined,
+            const SizedBox(height: 12),
+
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  'Lihat Detail',
+                  style: TextStyle(
                     color: primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  tooltip: 'Edit program',
+                ),
+                SizedBox(width: 5),
+                Icon(
+                  Icons.arrow_forward_rounded,
+                  color: primary,
+                  size: 15,
                 ),
               ],
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            program.description,
-            style: const TextStyle(
-              fontSize: 13,
-              color: muted,
-              height: 1.5,
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          _buildInfoRow(
-            Icons.account_balance_outlined,
-            program.department,
-          ),
-
-          const SizedBox(height: 8),
-
-          _buildInfoRow(
-            Icons.person_outline,
-            program.responsible,
-          ),
-
-          const SizedBox(height: 8),
-
-          _buildInfoRow(
-            Icons.flag_outlined,
-            program.target,
-          ),
-
-          const SizedBox(height: 8),
-
-          _buildInfoRow(
-            Icons.calendar_today_outlined,
-            '${program.deadline.day}/'
-            '${program.deadline.month}/'
-            '${program.deadline.year}',
-          ),
-
-          if (program.obstacle.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'Kendala: ${program.obstacle}',
-                style: const TextStyle(
-                  color: Colors.deepOrange,
-                  fontSize: 12,
-                ),
-              ),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -341,7 +387,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: background,
 
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -368,6 +414,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshPrograms,
+          color: primary,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20),

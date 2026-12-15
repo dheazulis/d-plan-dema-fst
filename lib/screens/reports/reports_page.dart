@@ -1,53 +1,232 @@
 import 'package:flutter/material.dart';
-import '../../models/program_model.dart';
-import '../../services/program_service.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
+import '../../models/program_model.dart';
+import '../../models/report_model.dart';
+import '../../services/program_service.dart';
+import '../../services/report_service.dart';
 import '../../services/pdf_download_service.dart';
 
 class ReportsPage extends StatefulWidget {
   final String role;
   final String department;
+  final String username;
 
   const ReportsPage({
     super.key,
     required this.role,
     required this.department,
+    this.username = '',
   });
 
   @override
   State<ReportsPage> createState() => _ReportsPageState();
 }
 
-class _ReportsPageState extends State<ReportsPage> {
-  late Future<List<ProgramModel>> programsFuture;
+class _ReportsPageState extends State<ReportsPage>
+    with SingleTickerProviderStateMixin {
+  static const Color primary = Color(0xFF176B5B);
+  static const Color background = Color(0xFFF5F7F8);
+  static const Color dark = Color(0xFF20312E);
+  static const Color muted = Color(0xFF778581);
+
+  late TabController _tabController;
+
+  final _progressController = TextEditingController();
+  final _obstacleController = TextEditingController();
+
+  List<ProgramModel> programs = [];
+  List<ReportModel> reports = [];
+
+  String? selectedProgramId;
+
+  bool isLoading = true;
+  bool isSending = false;
   bool isExporting = false;
+
+  bool get isKadep => widget.role == 'Kadep';
 
   @override
   void initState() {
     super.initState();
-    programsFuture = _loadPrograms();
+
+    _tabController = TabController(
+      length: isKadep ? 2 : 1,
+      vsync: this,
+    );
+
+    _loadData();
   }
 
-  Future<List<ProgramModel>> _loadPrograms() {
-    if (widget.role == 'Kadep') {
-      return ProgramService.getProgramsByDepartment(
-        widget.department,
-      );
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _progressController.dispose();
+    _obstacleController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadData() async {
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
     }
 
-    return ProgramService.getAllPrograms();
+    try {
+      if (isKadep) {
+        final results = await Future.wait([
+          ProgramService.getProgramsByDepartment(
+            widget.department,
+          ),
+          ReportService.getReportsByDepartment(
+            widget.department,
+          ),
+        ]);
+
+        if (!mounted) return;
+
+        setState(() {
+          programs = results[0] as List<ProgramModel>;
+          reports = results[1] as List<ReportModel>;
+
+          if (programs.isNotEmpty &&
+              !programs.any((p) => p.id == selectedProgramId)) {
+            selectedProgramId = programs.first.id;
+          }
+
+          isLoading = false;
+        });
+      } else {
+        final result = await ReportService.getAllReports();
+
+        if (!mounted) return;
+
+        setState(() {
+          reports = result;
+          isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memuat laporan: $e'),
+        ),
+      );
+    }
   }
 
-  Future<void> _refreshPrograms() async {
+  Future<void> _sendReport() async {
+    if (selectedProgramId == null) {
+      _showMessage('Pilih program kerja terlebih dahulu.');
+      return;
+    }
+
+    if (_progressController.text.trim().isEmpty) {
+      _showMessage('Laporan perkembangan belum diisi.');
+      return;
+    }
+
+    if (_obstacleController.text.trim().isEmpty) {
+      _showMessage('Kendala belum diisi.');
+      return;
+    }
+
+    final selectedProgram = programs.firstWhere(
+      (program) => program.id == selectedProgramId,
+    );
+
     setState(() {
-      programsFuture = _loadPrograms();
+      isSending = true;
     });
 
-    await programsFuture;
+    try {
+      final report = ReportModel(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        programId: selectedProgram.id,
+        programName: selectedProgram.name,
+        department: widget.department,
+        progressReport: _progressController.text.trim(),
+        obstacle: _obstacleController.text.trim(),
+        senderUsername: widget.username,
+        submittedAt: DateTime.now(),
+      );
+
+      await ReportService.addReport(
+        report,
+        department: widget.department,
+      );
+
+      if (!mounted) return;
+
+      _progressController.clear();
+      _obstacleController.clear();
+
+      await _loadData();
+
+      if (!mounted) return;
+
+      _tabController.animateTo(0);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Laporan berhasil dikirim.'),
+          backgroundColor: primary,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage('Gagal mengirim laporan: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isSending = false;
+        });
+      }
+    }
   }
 
-  Future<void> _exportPdf() async {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  String _formatTime(DateTime date) {
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+
+    return '$hour:$minute WIB';
+  }
+
+  Future<void> _exportAllReports() async {
     if (isExporting) return;
 
     setState(() {
@@ -55,32 +234,16 @@ class _ReportsPageState extends State<ReportsPage> {
     });
 
     try {
-      final programs = await _loadPrograms();
+      final allReports = await ReportService.getAllReports();
 
       if (!mounted) return;
 
-      if (programs.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Belum ada program untuk diekspor.'),
-          ),
-        );
+      if (allReports.isEmpty) {
+        _showMessage('Belum ada laporan yang dapat diunduh.');
         return;
       }
 
       final pdf = pw.Document();
-
-      final total = programs.length;
-      final belumDimulai = programs
-          .where((p) => p.status == 'Belum Dimulai')
-          .length;
-      final berjalan = programs
-          .where((p) =>
-              p.status == 'Sedang Berjalan' ||
-              p.status == 'Berjalan')
-          .length;
-      final selesai =
-          programs.where((p) => p.status == 'Selesai').length;
 
       pdf.addPage(
         pw.MultiPage(
@@ -89,109 +252,91 @@ class _ReportsPageState extends State<ReportsPage> {
           build: (context) => [
             pw.Center(
               child: pw.Text(
-                'LAPORAN PROGRAM KERJA DEMA',
+                'LAPORAN PERKEMBANGAN PROGRAM KERJA',
                 style: pw.TextStyle(
-                  fontSize: 18,
+                  fontSize: 16,
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
             ),
-            pw.SizedBox(height: 8),
+            pw.SizedBox(height: 6),
             pw.Center(
-              child: pw.Text(
-                widget.role == 'Kadep'
-                    ? 'Departemen: ${widget.department}'
-                    : 'Rekap Seluruh Departemen',
+              child: pw.Text('DEMA FST'),
+            ),
+            pw.SizedBox(height: 20),
+            pw.Text('Total laporan: ${allReports.length}'),
+            pw.SizedBox(height: 16),
+            ...allReports.map(
+              (report) => pw.Container(
+                margin: const pw.EdgeInsets.only(bottom: 16),
+                padding: const pw.EdgeInsets.all(10),
+                decoration: pw.BoxDecoration(
+                  border: pw.Border.all(
+                    color: PdfColors.grey400,
+                  ),
+                ),
+                child: pw.Column(
+                  crossAxisAlignment:
+                      pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      report.programName,
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    pw.SizedBox(height: 5),
+                    pw.Text(
+                      'Departemen: ${report.department}',
+                    ),
+                    pw.Text(
+                      'Tanggal: ${_formatDate(report.submittedAt)}',
+                    ),
+                    pw.Text(
+                      'Pengirim: ${report.senderUsername.isEmpty ? report.department : report.senderUsername}',
+                    ),
+                    pw.SizedBox(height: 10),
+                    pw.Text(
+                      'Laporan Perkembangan',
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.Text(report.progressReport),
+                    pw.SizedBox(height: 8),
+                    pw.Text(
+                      'Kendala',
+                      style: pw.TextStyle(
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.Text(report.obstacle),
+                  ],
+                ),
               ),
             ),
-            pw.SizedBox(height: 24),
-
+            pw.SizedBox(height: 12),
             pw.Text(
-              'A. Ringkasan Program Kerja',
-              style: pw.TextStyle(
-                fontSize: 13,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-            pw.SizedBox(height: 10),
-
-            pw.TableHelper.fromTextArray(
-              headers: ['Keterangan', 'Jumlah'],
-              data: [
-                ['Total Program', '$total'],
-                ['Belum Dimulai', '$belumDimulai'],
-                ['Sedang Berjalan', '$berjalan'],
-                ['Selesai', '$selesai'],
-              ],
-              headerStyle: pw.TextStyle(
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-
-            pw.SizedBox(height: 24),
-
-            pw.Text(
-              'B. Daftar Program Kerja',
-              style: pw.TextStyle(
-                fontSize: 13,
-                fontWeight: pw.FontWeight.bold,
-              ),
-            ),
-            pw.SizedBox(height: 10),
-
-            pw.TableHelper.fromTextArray(
-              headers: [
-                'Program',
-                'Departemen',
-                'Penanggung Jawab',
-                'Deadline',
-                'Status',
-              ],
-              data: programs.map((p) {
-                return [
-                  p.name,
-                  p.department,
-                  p.responsible,
-                  p.deadline.toString(),
-                  p.status,
-                ];
-              }).toList(),
-              headerStyle: pw.TextStyle(
-                fontWeight: pw.FontWeight.bold,
-                fontSize: 8,
-              ),
-              cellStyle: const pw.TextStyle(fontSize: 7),
-              cellAlignment: pw.Alignment.centerLeft,
-            ),
-
-            pw.SizedBox(height: 24),
-
-            pw.Text(
-              'Dicetak pada: ${DateTime.now().toString().substring(0, 16)}',
+              'Dicetak pada: ${_formatDate(DateTime.now())}',
               style: const pw.TextStyle(fontSize: 9),
             ),
           ],
         ),
       );
 
-      final pdfBytes = await pdf.save();
+      final bytes = await pdf.save();
 
       if (!mounted) return;
 
-    await downloadPdf(
-    pdfBytes,
-    'laporan_program_kerja.pdf',
-    );
-    
+      await downloadPdf(
+        bytes,
+        'laporan_keseluruhan_dema.pdf',
+      );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal mengekspor PDF: $e'),
-          duration: const Duration(seconds: 5),
-        ),
-      );
+      _showMessage('Gagal mengunduh laporan: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -203,234 +348,385 @@ class _ReportsPageState extends State<ReportsPage> {
 
   @override
   Widget build(BuildContext context) {
-    const primary = Color(0xFF176B5B);
-    const background = Color(0xFFF5F7F8);
-
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
-        title: const Text(
-          'Laporan Program Kerja',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
         backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Ekspor PDF',
-            onPressed: isExporting ? null : _exportPdf,
-            icon: isExporting
+        title: const Text(
+          'Laporan Kegiatan',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        bottom: isKadep
+            ? TabBar(
+                controller: _tabController,
+                indicatorColor: Colors.white,
+                indicatorWeight: 3,
+                labelColor: Colors.white,
+                unselectedLabelColor:
+                    Colors.white.withValues(alpha: 0.7),
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
+                tabs: const [
+                  Tab(text: 'Daftar Laporan'),
+                  Tab(text: 'Kirim Laporan'),
+                ],
+              )
+            : null,
+      ),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: primary,
+              ),
+            )
+          : isKadep
+              ? TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildReportList(),
+                    _buildSendReportForm(),
+                  ],
+                )
+              : _buildBphPage(),
+    );
+  }
+
+  // HALAMAN BPH
+
+  Widget _buildBphPage() {
+    return RefreshIndicator(
+      color: primary,
+      onRefresh: _loadData,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'Daftar Laporan',
+            style: TextStyle(
+              color: dark,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Laporan perkembangan program kerja dari seluruh departemen.',
+            style: TextStyle(
+              color: muted,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: isExporting
+                  ? null
+                  : _exportAllReports,
+              icon: isExporting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.download_outlined),
+              label: Text(
+                isExporting
+                    ? 'Menyiapkan laporan...'
+                    : 'Unduh Laporan Keseluruhan',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primary,
+                side: const BorderSide(color: primary),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 22),
+
+          if (reports.isEmpty)
+            _buildEmptyState(
+              'Belum ada laporan yang dikirim.',
+            )
+          else
+            ...reports.map(
+              (report) => _ReportItemCard(
+                report: report,
+                formatDate: _formatDate,
+                formatTime: _formatTime,
+                showDepartment: true,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // DAFTAR LAPORAN KADEP
+
+  Widget _buildReportList() {
+    return RefreshIndicator(
+      color: primary,
+      onRefresh: _loadData,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            'Laporan ${widget.department}',
+            style: const TextStyle(
+              color: dark,
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Riwayat laporan perkembangan program kerja.',
+            style: TextStyle(
+              color: muted,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          if (reports.isEmpty)
+            _buildEmptyState(
+              'Kamu belum mengirim laporan perkembangan.',
+            )
+          else
+            ...reports.map(
+              (report) => _ReportItemCard(
+                report: report,
+                formatDate: _formatDate,
+                formatTime: _formatTime,
+                showDepartment: false,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // FORM KIRIM LAPORAN KADEP
+
+  Widget _buildSendReportForm() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        const Text(
+          'Kirim Laporan',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: dark,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Lengkapi laporan perkembangan program kerja.',
+          style: TextStyle(
+            fontSize: 13,
+            color: muted,
+          ),
+        ),
+        const SizedBox(height: 22),
+
+        _fieldLabel('Program Kerja'),
+
+        DropdownButtonFormField<String>(
+          value: selectedProgramId,
+          isExpanded: true,
+          decoration: _inputDecoration(
+            hint: 'Pilih program kerja',
+          ),
+          items: programs.map((program) {
+            return DropdownMenuItem<String>(
+              value: program.id,
+              child: Text(
+                program.name,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+          }).toList(),
+          onChanged: (value) {
+            setState(() {
+              selectedProgramId = value;
+            });
+          },
+        ),
+
+        if (programs.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Text(
+            'Belum ada program kerja di departemen ini.',
+            style: TextStyle(
+              color: Colors.red,
+              fontSize: 12,
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 20),
+
+        _fieldLabel('Laporan Perkembangan'),
+
+        TextFormField(
+          controller: _progressController,
+          maxLines: 5,
+          minLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: _inputDecoration(
+            hint: 'Tuliskan perkembangan program kerja...',
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        _fieldLabel('Kendala'),
+
+        TextFormField(
+          controller: _obstacleController,
+          maxLines: 4,
+          minLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: _inputDecoration(
+            hint: 'Tuliskan kendala yang dihadapi...',
+          ),
+        ),
+
+        const SizedBox(height: 28),
+
+        SizedBox(
+          width: double.infinity,
+          height: 50,
+          child: ElevatedButton(
+            onPressed: isSending || programs.isEmpty
+                ? null
+                : _sendReport,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primary,
+              foregroundColor: Colors.white,
+              disabledBackgroundColor:
+                  primary.withValues(alpha: 0.5),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: isSending
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
+                      color: Colors.white,
                       strokeWidth: 2,
-                      color: Colors.white,
                     ),
                   )
-                : const Icon(Icons.picture_as_pdf),
+                : const Text(
+                    'Kirim Laporan',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
           ),
-        ],
-      ),
-      body: FutureBuilder<List<ProgramModel>>(
-        future: programsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
+        ),
+      ],
+    );
+  }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Gagal memuat laporan: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            );
-          }
-
-          final programs = snapshot.data ?? [];
-
-          final total = programs.length;
-          final belumDimulai = programs
-              .where((p) => p.status == 'Belum Dimulai')
-              .length;
-          final berjalan = programs
-              .where((p) =>
-                  p.status == 'Sedang Berjalan' ||
-                  p.status == 'Berjalan')
-              .length;
-          final selesai =
-              programs.where((p) => p.status == 'Selesai').length;
-
-          return RefreshIndicator(
-            onRefresh: _refreshPrograms,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(
-                  widget.role == 'Kadep'
-                      ? 'Laporan Departemen ${widget.department}'
-                      : 'Rekap Seluruh Departemen',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF20312E),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'Ringkasan monitoring program kerja DEMA.',
-                  style: TextStyle(
-                    color: Color(0xFF778581),
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.7,
-                  children: [
-                    _ReportCard(
-                      title: 'Total Program',
-                      value: total.toString(),
-                      icon: Icons.assignment_outlined,
-                      color: primary,
-                    ),
-                    _ReportCard(
-                      title: 'Belum Dimulai',
-                      value: belumDimulai.toString(),
-                      icon: Icons.schedule,
-                      color: Colors.orange,
-                    ),
-                    _ReportCard(
-                      title: 'Sedang Berjalan',
-                      value: berjalan.toString(),
-                      icon: Icons.autorenew,
-                      color: Colors.blue,
-                    ),
-                    _ReportCard(
-                      title: 'Selesai',
-                      value: selesai.toString(),
-                      icon: Icons.check_circle_outline,
-                      color: Colors.green,
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                const Text(
-                  'Daftar Program Kerja',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF20312E),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                if (programs.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Column(
-                      children: [
-                        Icon(
-                          Icons.insert_drive_file_outlined,
-                          size: 42,
-                          color: Color(0xFF778581),
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'Belum ada program kerja.',
-                          style: TextStyle(
-                            color: Color(0xFF778581),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  ...programs.map(
-                    (program) => _ProgramReportCard(
-                      program: program,
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+  Widget _fieldLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: dark,
+        ),
       ),
     );
   }
-}
 
-class _ReportCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
+  InputDecoration _inputDecoration({
+    required String hint,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: muted,
+        fontSize: 13,
+      ),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 15,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: Color(0xFFE0E7E4),
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: Color(0xFFE0E7E4),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: primary,
+          width: 1.5,
+        ),
+      ),
+    );
+  }
 
-  const _ReportCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildEmptyState(String message) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 22,
+        vertical: 35,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE8EDEC),
+        ),
       ),
-      child: Row(
+      child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.all(9),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 22),
+          const Icon(
+            Icons.description_outlined,
+            size: 42,
+            color: muted,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
-                ),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF778581),
-                  ),
-                ),
-              ],
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 13,
             ),
           ),
         ],
@@ -439,129 +735,150 @@ class _ReportCard extends StatelessWidget {
   }
 }
 
-class _ProgramReportCard extends StatelessWidget {
-  final ProgramModel program;
+// KARTU LAPORAN
 
-  const _ProgramReportCard({
-    required this.program,
+class _ReportItemCard extends StatelessWidget {
+  final ReportModel report;
+  final String Function(DateTime) formatDate;
+  final String Function(DateTime) formatTime;
+  final bool showDepartment;
+
+  const _ReportItemCard({
+    required this.report,
+    required this.formatDate,
+    required this.formatTime,
+    required this.showDepartment,
   });
-
-  Color _statusColor() {
-    if (program.status == 'Selesai') {
-      return Colors.green;
-    }
-
-    if (program.status == 'Sedang Berjalan' ||
-        program.status == 'Berjalan') {
-      return Colors.blue;
-    }
-
-    return Colors.orange;
-  }
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = _statusColor();
+    const primary = Color(0xFF176B5B);
+    const dark = Color(0xFF20312E);
+    const muted = Color(0xFF778581);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE8EDEC)),
+        border: Border.all(
+          color: const Color(0xFFE8EDEC),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            program.name,
+            report.programName,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF20312E),
+              color: dark,
             ),
           ),
+
           const SizedBox(height: 8),
-          Text(
-            'Departemen: ${program.department}',
-            style: const TextStyle(
-              color: Color(0xFF778581),
+
+          if (showDepartment)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.account_balance_outlined,
+                    size: 15,
+                    color: muted,
+                  ),
+                  const SizedBox(width: 7),
+                  Text(
+                    report.department,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          Row(
+            children: [
+              const Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: muted,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                '${formatDate(report.submittedAt)} · ${formatTime(report.submittedAt)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+
+          const Divider(height: 22),
+
+          const Text(
+            'Laporan Perkembangan',
+            style: TextStyle(
               fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: primary,
             ),
           ),
-          const Divider(height: 20),
-          _InfoRow(
-            icon: Icons.person_outline,
-            text: 'Penanggung jawab: ${program.responsible}',
+
+          const SizedBox(height: 6),
+
+          Text(
+            report.progressReport,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: dark,
+            ),
           ),
-          const SizedBox(height: 7),
-          _InfoRow(
-            icon: Icons.flag_outlined,
-            text: 'Target: ${program.target}',
+
+          const SizedBox(height: 14),
+
+          const Text(
+            'Kendala',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: primary,
+            ),
           ),
-          const SizedBox(height: 7),
-          _InfoRow(
-            icon: Icons.calendar_today_outlined,
-            text: 'Deadline: ${program.deadline}',
+
+          const SizedBox(height: 6),
+
+          Text(
+            report.obstacle,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: dark,
+            ),
           ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
+
+          if (report.senderUsername.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
               child: Text(
-                program.status,
-                style: TextStyle(
-                  color: statusColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+                'Dikirim oleh ${report.senderUsername}',
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: muted,
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _InfoRow({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: 16,
-          color: const Color(0xFF778581),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Color(0xFF52615D),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

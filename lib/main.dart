@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+
+import 'models/program_model.dart';
+import 'services/program_service.dart';
 import 'screens/programs/programs_page.dart';
-import 'screens/calendar/calendar_page.dart';
 import 'screens/profile/profile_page.dart';
 
 void main() {
   runApp(const DPlanApp());
 }
 
-// WARNA SEMENTARA
-// Nanti kita sesuaikan dengan identitas resmi DEMA FST.
 class AppColors {
   static const Color primary = Color(0xFF176B5B);
-  static const Color background = Color(0xFFF5F7F8);
-  static const Color dark = Color(0xFF20312E);
-  static const Color muted = Color(0xFF778581);
+  static const Color background = Color(0xFFFBF3EF);
+  static const Color dark = Color(0xFF302426);
+  static const Color muted = Color(0xFF806C6C);
   static const Color white = Colors.white;
+  static const Color border = Color(0xFFEBDDD7);
 }
 
 class DPlanApp extends StatelessWidget {
@@ -33,113 +34,254 @@ class DPlanApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-      home: const MainNavigationPage(),    
-      );
-  }
-}
-
-
-class MainNavigationPage extends StatefulWidget {
-  const MainNavigationPage({super.key});
-
-  @override
-  State<MainNavigationPage> createState() =>
-      _MainNavigationPageState();
-}
-
-class _MainNavigationPageState extends State<MainNavigationPage> {
-  int selectedIndex = 0;
-
-  final List<Widget> pages = [
-    const HomePage(),
-    const ProgramsPage(),
-    const CalendarPage(
-      role: 'Publik',
-      department: 'Semua',
-    ),
-    const ProfilePage(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: selectedIndex,
-        children: pages,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment_rounded),
-            label: 'Program',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month_rounded),
-            label: 'Kalender',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profil',
-          ),
-        ],
-      ),
+      home: const MainNavigationPage(),
     );
   }
 }
 
-// HALAMAN SEMENTARA UNTUK MENU LAIN
-class PlaceholderPage extends StatelessWidget {
-  final String title;
-  final IconData icon;
+// HALAMAN BERANDA PUBLIK / TAMU
+class MainNavigationPage extends StatelessWidget {
+  const MainNavigationPage({super.key});
 
-  const PlaceholderPage({
-    super.key,
-    required this.title,
-    required this.icon,
-  });
+  void _openLogin(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ProfilePage(),
+      ),
+    );
+  }
+
+  void _openPrograms(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const ProgramsPage(
+          role: 'Publik',
+          department: 'Semua',
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
-      body: Center(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 65,
+            // HEADER
+            Container(
+              width: double.infinity,
               color: AppColors.primary,
-            ),
-            const SizedBox(height: 15),
-            Text(
-              'Halaman $title',
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.dark,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 14,
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'D-Plan',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: () => _openLogin(context),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      'Masuk',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Halaman ini akan kita kembangkan berikutnya.',
-              textAlign: TextAlign.center,
+
+            // KONTEN BERANDA
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'DEMA FST · UIN IMAM BONJOL PADANG',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    const Text(
+                      'Rencanakan langkah,\nbersama D-Plan.',
+                      style: TextStyle(
+                        color: AppColors.dark,
+                        fontSize: 24,
+                        height: 1.2,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    const Text(
+                      'Lihat jadwal kegiatan dan tetap terhubung '
+                      'dengan program kerja DEMA FST.',
+                      style: TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // JUDUL KALENDER
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Kalender kegiatan',
+                          style: TextStyle(
+                            color: AppColors.dark,
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        Text(
+                          '${_monthNames[DateTime.now().month - 1].toUpperCase()} '
+                          '${DateTime.now().year}',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    const GuestCalendarCard(),
+
+                    const SizedBox(height: 16),
+
+                    // KARTU LOGIN
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.border,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Kelola program kerjamu',
+                            style: TextStyle(
+                              color: AppColors.dark,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Masuk untuk mengelola agenda, memantau '
+                            'progres, dan membuat laporan.',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 42,
+                            child: FilledButton(
+                              onPressed: () => _openLogin(context),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: const Text(
+                                'Masuk ke D-Plan  →',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // AKSES DAFTAR PROGRAM PUBLIK
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openPrograms(context),
+                        icon: const Icon(Icons.assignment_outlined),
+                        label: const Text('Lihat seluruh program kerja'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(
+                            color: AppColors.primary,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    const Center(
+                      child: Text(
+                        'D-Plan  •  DEMA FST UIN Imam Bonjol Padang',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -148,334 +290,340 @@ class PlaceholderPage extends StatelessWidget {
   }
 }
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+// KALENDER PUBLIK
+const List<String> _monthNames = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
 
-  final List<String> departments = const [
-    'PSDM',
-    'Kastrad',
-    'Sosmas',
-    'Kewirausahaan',
-    'Kominfo',
-  ];
+const List<String> _weekDays = [
+  'Sen',
+  'Sel',
+  'Rab',
+  'Kam',
+  'Jum',
+  'Sab',
+  'Min',
+];
+
+class GuestCalendarCard extends StatefulWidget {
+  const GuestCalendarCard({super.key});
+
+  @override
+  State<GuestCalendarCard> createState() => _GuestCalendarCardState();
+}
+
+class _GuestCalendarCardState extends State<GuestCalendarCard> {
+  late DateTime displayedMonth;
+  late DateTime selectedDate;
+
+  List<ProgramModel> programs = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final now = DateTime.now();
+
+    displayedMonth = DateTime(now.year, now.month);
+    selectedDate = DateTime(now.year, now.month, now.day);
+
+    _loadPrograms();
+  }
+
+  Future<void> _loadPrograms() async {
+    try {
+      final result = await ProgramService.getAllPrograms();
+
+      if (!mounted) return;
+
+      setState(() {
+        programs = result;
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Gagal memuat agenda: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
+  bool _sameDate(DateTime a, DateTime b) {
+    return a.year == b.year &&
+        a.month == b.month &&
+        a.day == b.day;
+  }
+
+  List<ProgramModel> _programsOnDate(DateTime date) {
+    return programs.where((program) {
+      final deadline = program.deadline;
+
+      return _sameDate(deadline, date);
+    }).toList();
+  }
+
+  void _changeMonth(int amount) {
+    setState(() {
+      displayedMonth = DateTime(
+        displayedMonth.year,
+        displayedMonth.month + amount,
+      );
+
+      selectedDate = DateTime(
+        displayedMonth.year,
+        displayedMonth.month,
+        1,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final firstDay = DateTime(
+      displayedMonth.year,
+      displayedMonth.month,
+      1,
+    );
+
+    final totalDays = DateTime(
+      displayedMonth.year,
+      displayedMonth.month + 1,
+      0,
+    ).day;
+
+    final startOffset = firstDay.weekday - 1;
+    final totalCells = ((startOffset + totalDays + 6) ~/ 7) * 7;
+
+    final selectedPrograms = _programsOnDate(selectedDate);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.border,
+        ),
+      ),
+      child: Column(
+        children: [
+          // NAVIGASI BULAN
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // HEADER
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      Icons.dashboard_rounded,
-                      color: Colors.white,
-                      size: 27,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'D-Plan',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.dark,
-                          ),
-                        ),
-                        Text(
-                          'Manajemen Program Kerja DEMA FST',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(Icons.notifications_none_rounded),
-                    color: AppColors.dark,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
-              // WELCOME SECTION
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Selamat Datang!',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 23,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Pantau dan lihat perkembangan program kerja '
-                      'DEMA Fakultas Sains dan Teknologi.',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.9),
-                        fontSize: 13,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    OutlinedButton.icon(
-                      onPressed: () {},
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('Lihat Program Kerja'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white),
-                      ),
-                    ),
-                  ],
+              IconButton(
+                onPressed: () => _changeMonth(-1),
+                icon: const Icon(Icons.chevron_left),
+                color: AppColors.primary,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.background,
                 ),
               ),
-
-              const SizedBox(height: 26),
-
-              // SUMMARY
-              const Text(
-                'Ringkasan Organisasi',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+              Text(
+                '${_monthNames[displayedMonth.month - 1]} '
+                '${displayedMonth.year}',
+                style: const TextStyle(
                   color: AppColors.dark,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: _SummaryCard(
-                      icon: Icons.assignment_outlined,
-                      title: 'Program Kerja',
-                      value: '19',
-                      description: 'Program terdaftar',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SummaryCard(
-                      icon: Icons.groups_outlined,
-                      title: 'Departemen',
-                      value: '5',
-                      description: 'Departemen DEMA',
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
-              // DEPARTMENTS
-              const Text(
-                'Departemen DEMA FST',
-                style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.dark,
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Pilih departemen untuk melihat program kerjanya.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppColors.muted,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: departments.map((department) {
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 15,
-                      vertical: 11,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.grey.shade200,
-                      ),
-                    ),
-                    child: Text(
-                      department,
-                      style: const TextStyle(
-                        color: AppColors.dark,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-
-              const SizedBox(height: 28),
-
-              // PROGRAM SECTION
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Program Kerja',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.dark,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {},
-                    child: const Text('Lihat Semua'),
-                  ),
-                ],
-              ),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(
-                      Icons.event_note_rounded,
-                      size: 38,
-                      color: AppColors.primary,
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'Daftar Program Kerja',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.dark,
-                      ),
-                    ),
-                    SizedBox(height: 5),
-                    Text(
-                      'Informasi detail program kerja akan '
-                      'ditampilkan di bagian ini.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              const Center(
-                child: Text(
-                  'D-Plan • DEMA FST',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.muted,
-                  ),
+              IconButton(
+                onPressed: () => _changeMonth(1),
+                icon: const Icon(Icons.chevron_right),
+                color: AppColors.primary,
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.background,
                 ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
 
-// WIDGET KARTU RINGKASAN
-class _SummaryCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-  final String description;
-
-  const _SummaryCard({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.description,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            color: AppColors.primary,
-            size: 25,
+          // NAMA HARI
+          Row(
+            children: _weekDays.map((day) {
+              return Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      day,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
           ),
+
+          // TANGGAL
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: totalCells,
+            gridDelegate:
+                const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 7,
+              childAspectRatio: 1,
+            ),
+            itemBuilder: (context, index) {
+              final dayNumber = index - startOffset + 1;
+
+              if (dayNumber < 1 || dayNumber > totalDays) {
+                return const SizedBox();
+              }
+
+              final date = DateTime(
+                displayedMonth.year,
+                displayedMonth.month,
+                dayNumber,
+              );
+
+              final isSelected = _sameDate(date, selectedDate);
+              final hasAgenda = _programsOnDate(date).isNotEmpty;
+
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    selectedDate = date;
+                  });
+                },
+                child: Container(
+                  margin: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.primary
+                        : hasAgenda
+                            ? AppColors.primary.withValues(alpha: 0.08)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$dayNumber',
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.white
+                              : AppColors.dark,
+                          fontSize: 12,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      if (hasAgenda)
+                        Container(
+                          width: 5,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+
           const SizedBox(height: 12),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 27,
-              fontWeight: FontWeight.bold,
-              color: AppColors.dark,
+
+          const Divider(color: AppColors.border),
+
+          // AGENDA TANGGAL TERPILIH
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Agenda ${selectedDate.day} '
+              '${_monthNames[selectedDate.month - 1]} '
+              '${selectedDate.year}',
+              style: const TextStyle(
+                color: AppColors.dark,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-              color: AppColors.dark,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            description,
-            style: const TextStyle(
-              fontSize: 10,
-              color: AppColors.muted,
-            ),
-          ),
+
+          const SizedBox(height: 8),
+
+          if (isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(
+                color: AppColors.primary,
+              ),
+            )
+          else if (selectedPrograms.isEmpty)
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Pilih tanggal untuk melihat agenda.',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11,
+                ),
+              ),
+            )
+          else
+            ...selectedPrograms.map((program) {
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      program.name,
+                      style: const TextStyle(
+                        color: AppColors.dark,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${program.department} • ${program.status}',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );

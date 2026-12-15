@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../programs/programs_page.dart';
-import '../reports/evaluation_page.dart';
 import '../reports/reports_page.dart';
 import '../calendar/calendar_page.dart';
 import '../profile/profile_page.dart';
@@ -9,90 +8,149 @@ import '../../models/program_model.dart';
 import '../../services/program_service.dart';
 import '../reports/monitoring_page.dart';
 
-class DashboardPage extends StatelessWidget {
+class DashboardPage extends StatefulWidget {
   final String role;
   final String department;
   final String username;
 
   const DashboardPage({
-  super.key,
-  required this.role,
-  required this.department,
-  required this.username,
+    super.key,
+    required this.role,
+    required this.department,
+    required this.username,
   });
 
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
   static const Color background = Color(0xFFF5F7F8);
 
-  bool get isBPH => role == 'BPH';
+  int selectedIndex = 0;
 
-  // MEMBUKA HALAMAN PROGRAM KERJA
-  void _openPrograms(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ProgramsPage(
-          role: role,
-          department: department,
+  bool get isBPH => widget.role == 'BPH';
+
+  List<_NavigationItem> get navigationItems => [
+        const _NavigationItem(
+          label: 'Beranda',
+          icon: Icons.home_outlined,
+          activeIcon: Icons.home_rounded,
         ),
-      ),
-    );
+        const _NavigationItem(
+          label: 'Program',
+          icon: Icons.assignment_outlined,
+          activeIcon: Icons.assignment_rounded,
+        ),
+        const _NavigationItem(
+          label: 'Kalender',
+          icon: Icons.calendar_month_outlined,
+          activeIcon: Icons.calendar_month_rounded,
+        ),
+        if (isBPH)
+          const _NavigationItem(
+            label: 'Monitor',
+            icon: Icons.trending_up_outlined,
+            activeIcon: Icons.trending_up_rounded,
+          ),
+        const _NavigationItem(
+          label: 'Laporan',
+          icon: Icons.description_outlined,
+          activeIcon: Icons.description_rounded,
+        ),
+        const _NavigationItem(
+          label: 'Profil',
+          icon: Icons.person_outline_rounded,
+          activeIcon: Icons.person_rounded,
+        ),
+      ];
+
+  Widget _getSelectedPage() {
+    final label = navigationItems[selectedIndex].label;
+
+    switch (label) {
+      case 'Beranda':
+        return _buildHomePage();
+
+      case 'Program':
+        return ProgramsPage(
+          role: widget.role,
+          department: widget.department,
+        );
+
+      case 'Kalender':
+        return CalendarPage(
+          role: widget.role,
+          department: widget.department,
+        );
+
+      case 'Monitor':
+        return MonitoringPage(
+          role: widget.role,
+          department: widget.department,
+        );
+
+      case 'Laporan':
+        return ReportsPage(
+          role: widget.role,
+          department: widget.department,
+          username: widget.username,
+        );
+
+      case 'Profil':
+        return ProfilePage(
+          role: widget.role,
+          department: widget.department,
+          username: widget.username,
+        );
+
+      default:
+        return _buildHomePage();
+    }
   }
 
-  // PESAN UNTUK MENU YANG BELUM DIBUAT
-  void _showMessage(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$feature akan dibuat pada tahap berikutnya.',
-        ),
-      ),
-    );
-  }
-
-    Future<void> _confirmLogout(BuildContext context) async {
+  Future<void> _confirmLogout() async {
     final shouldLogout = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) {
+      context: context,
+      builder: (dialogContext) {
         return AlertDialog(
-            title: const Text('Konfirmasi Logout'),
-            content: const Text(
+          title: const Text('Konfirmasi Logout'),
+          content: const Text(
             'Apakah kamu yakin ingin keluar dari akun D-Plan?',
-            ),
-            actions: [
+          ),
+          actions: [
             TextButton(
-                onPressed: () {
+              onPressed: () {
                 Navigator.pop(dialogContext, false);
-                },
-                child: const Text('Batal'),
+              },
+              child: const Text('Batal'),
             ),
             ElevatedButton(
-                style: ElevatedButton.styleFrom(
+              style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 foregroundColor: Colors.white,
-                ),
-                onPressed: () {
+              ),
+              onPressed: () {
                 Navigator.pop(dialogContext, true);
-                },
-                child: const Text('Keluar'),
+              },
+              child: const Text('Keluar'),
             ),
-            ],
+          ],
         );
-        },
+      },
     );
 
-    if (shouldLogout == true && context.mounted) {
-        Navigator.popUntil(context, (route) => route.isFirst);
+    if (shouldLogout == true && mounted) {
+      Navigator.popUntil(context, (route) => route.isFirst);
     }
-    }
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildHomePage() {
     return Scaffold(
       backgroundColor: background,
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -105,42 +163,21 @@ class DashboardPage extends StatelessWidget {
           ),
         ),
         actions: [
-        IconButton(
-            tooltip: 'Profil',
-            icon: const Icon(
-            Icons.account_circle_outlined,
-            color: dark,
-            ),
-            onPressed: () {
-            Navigator.push(
-                context,
-                MaterialPageRoute(
-                builder: (context) => ProfilePage(
-                    role: role,
-                    department: department,
-                    username: username,
-                ),
-                ),
-            );
-            },
-        ),
-        IconButton(
+          IconButton(
             tooltip: 'Keluar',
             icon: const Icon(
-            Icons.logout,
-            color: dark,
+              Icons.logout,
+              color: dark,
             ),
-            onPressed: () => _confirmLogout(context),
-        ),
+            onPressed: _confirmLogout,
+          ),
         ],
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // SAPAAN PENGGUNA
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(22),
@@ -154,47 +191,44 @@ class DashboardPage extends StatelessWidget {
                   Text(
                     isBPH
                         ? 'Dashboard BPH'
-                        : 'Dashboard $department',
+                        : 'Dashboard ${widget.department}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 8),
-
                   Text(
                     isBPH
                         ? 'Pantau dan evaluasi seluruh program kerja DEMA FST.'
-                        : 'Kelola dan pantau program kerja Departemen $department.',
+                        : 'Kelola dan pantau program kerja Departemen ${widget.department}.',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 13,
                       height: 1.5,
                     ),
                   ),
-
                   const SizedBox(height: 18),
-
-                        Row(
-                        children: [
-                            const Icon(
-                            Icons.account_circle_outlined,
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.account_circle_outlined,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${widget.username} • ${isBPH ? 'BPH' : 'Kadep ${widget.department}'}',
+                          style: const TextStyle(
                             color: Colors.white,
-                            size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                            child: Text(
-                                '$username • ${isBPH ? 'BPH' : 'Kadep $department'}',
-                                style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,),
-                                ),
-                            ),
-                        ],
-                    ),
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -212,153 +246,10 @@ class DashboardPage extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // RINGKASAN BPH
-            if (isBPH)
-              Row(
-                children: [
-                  Expanded(
-                    child: _SummaryCard(
-                      title: 'Total Program',
-                      value: '—',
-                      icon: Icons.assignment_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SummaryCard(
-                      title: 'Departemen',
-                      value: '5',
-                      icon: Icons.groups_outlined,
-                    ),
-                  ),
-                ],
-              )
-
-            // RINGKASAN KADEP
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: _SummaryCard(
-                      title: 'Program Saya',
-                      value: '—',
-                      icon: Icons.assignment_outlined,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SummaryCard(
-                      title: 'Selesai',
-                      value: '—',
-                      icon: Icons.check_circle_outline,
-                    ),
-                  ),
-                ],
-              ),
-
-            const SizedBox(height: 26),
-
-            const Text(
-              'Menu Utama',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: dark,
-              ),
+            _DashboardSummary(
+              role: widget.role,
+              department: widget.department,
             ),
-
-            const SizedBox(height: 14),
-
-            // MENU PROGRAM KERJA
-            _MenuCard(
-              icon: Icons.assignment_outlined,
-              title: 'Program Kerja',
-              subtitle: isBPH
-                  ? 'Lihat seluruh program kerja departemen'
-                  : 'Kelola daftar program kerja departemen',
-              onTap: () => _openPrograms(context),
-            ),
-
-            const SizedBox(height: 12),
-            
-            // MENU MONITORING PROGRES
-            _MenuCard(
-            icon: Icons.trending_up_rounded,
-            title: 'Monitoring Progres',
-            subtitle: isBPH
-                ? 'Pantau perkembangan seluruh program'
-                : 'Pantau perkembangan program departemen',
-            onTap: () {
-                Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => MonitoringPage(
-                    role: role,
-                    department: department,
-                    ),
-                ),
-                );
-            },
-            ),
-
-            const SizedBox(height: 12),
-
-            // MENU EVALUASI KHUSUS BPH
-            if (isBPH) ...[
-            _MenuCard(
-                icon: Icons.rate_review_outlined,
-                title: 'Evaluasi Program',
-                subtitle: 'Berikan catatan dan rekomendasi',
-                onTap: () {
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                    builder: (context) => const EvaluationPage(),
-                    ),
-                );
-                },
-            ),
-            const SizedBox(height: 12),
-            ],
-
-            // MENU KALENDER
-            _MenuCard(
-            icon: Icons.calendar_month_outlined,
-            title: 'Kalender',
-            subtitle: 'Jadwal kegiatan dan deadline',
-            onTap: () {
-                Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => CalendarPage(
-                    role: role,
-                    department: department,
-                    ),
-                ),
-                );
-            },
-            ),
-            const SizedBox(height: 12),
-
-            // MENU LAPORAN
-            _MenuCard(
-              icon: Icons.bar_chart_rounded,
-              title: 'Laporan',
-              subtitle: isBPH
-                  ? 'Lihat rekapitulasi seluruh program kerja'
-                  : 'Lihat laporan program departemen',
-                    onTap: () {
-                    Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                        builder: (context) => ReportsPage(
-                            role: role,
-                            department: department,
-                        ),
-                        ),
-                    );
-                    },
-                ),
 
             const SizedBox(height: 25),
 
@@ -376,6 +267,68 @@ class DashboardPage extends StatelessWidget {
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      body: _getSelectedPage(),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 12,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: BottomNavigationBar(
+            currentIndex: selectedIndex,
+            onTap: (index) {
+              setState(() {
+                selectedIndex = index;
+              });
+            },
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: Colors.white,
+            selectedItemColor: primary,
+            unselectedItemColor: muted,
+            selectedFontSize: 10,
+            unselectedFontSize: 10,
+            elevation: 0,
+            items: navigationItems.map((item) {
+              final isSelected = navigationItems[selectedIndex].label ==
+                  item.label;
+
+              return BottomNavigationBarItem(
+                icon: Icon(
+                  isSelected ? item.activeIcon : item.icon,
+                  size: 22,
+                ),
+                label: item.label,
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationItem {
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+
+  const _NavigationItem({
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+  });
 }
 
 class _DashboardSummary extends StatefulWidget {
@@ -397,10 +350,7 @@ class _DashboardSummaryState extends State<_DashboardSummary> {
   @override
   void initState() {
     super.initState();
-    loadPrograms();
-  }
 
-  void loadPrograms() {
     if (widget.role == 'Kadep') {
       programsFuture =
           ProgramService.getProgramsByDepartment(widget.department);
@@ -416,12 +366,17 @@ class _DashboardSummaryState extends State<_DashboardSummary> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-            child: CircularProgressIndicator(),
+            child: CircularProgressIndicator(
+              color: Color(0xFF176B5B),
+            ),
           );
         }
 
         if (snapshot.hasError) {
-          return const Text('Gagal memuat ringkasan program.');
+          return const Text(
+            'Gagal memuat ringkasan program.',
+            style: TextStyle(color: Colors.red),
+          );
         }
 
         final programs = snapshot.data ?? [];
@@ -498,133 +453,6 @@ class _DashboardSummaryState extends State<_DashboardSummary> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// KARTU RINGKASAN
-class _SummaryCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
-
-  const _SummaryCard({
-    required this.title,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            color: const Color(0xFF176B5B),
-            size: 25,
-          ),
-          const SizedBox(height: 13),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF20312E),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Color(0xFF778581),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// KARTU MENU
-class _MenuCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _MenuCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(15),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6F2EF),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: const Color(0xFF176B5B),
-                  size: 24,
-                ),
-              ),
-
-              const SizedBox(width: 13),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF20312E),
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF778581),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF778581),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

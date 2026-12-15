@@ -5,9 +5,12 @@ class ProgramModel {
   final String department;
   final String responsible;
   final String target;
+  final String activityTime;
+  final String audience;
   final DateTime deadline;
   final String status;
   final String obstacle;
+  final int progress;
   final DateTime createdAt;
 
   ProgramModel({
@@ -17,13 +20,15 @@ class ProgramModel {
     required this.department,
     required this.responsible,
     required this.target,
+    this.activityTime = '',
+    this.audience = '',
     required this.deadline,
     this.status = 'Belum Dimulai',
     this.obstacle = '',
+    this.progress = 0,
     required this.createdAt,
   });
 
-  // Mengubah data menjadi Map untuk disimpan ke Sembast.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -32,14 +37,16 @@ class ProgramModel {
       'department': department,
       'responsible': responsible,
       'target': target,
+      'activityTime': activityTime,
+      'audience': audience,
       'deadline': deadline.toIso8601String(),
       'status': status,
       'obstacle': obstacle,
+      'progress': progress,
       'createdAt': createdAt.toIso8601String(),
     };
   }
 
-  // Mengambil data dari Map dan mengubahnya menjadi objek.
   factory ProgramModel.fromMap(Map<String, dynamic> map) {
     return ProgramModel(
       id: map['id'] as String,
@@ -48,22 +55,27 @@ class ProgramModel {
       department: map['department'] as String,
       responsible: map['responsible'] as String,
       target: map['target'] as String,
+      activityTime: map['activityTime'] as String? ?? '',
+      audience: map['audience'] as String? ?? '',
       deadline: DateTime.parse(map['deadline'] as String),
       status: map['status'] as String? ?? 'Belum Dimulai',
       obstacle: map['obstacle'] as String? ?? '',
+      progress: (map['progress'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.parse(map['createdAt'] as String),
     );
   }
 
-  // Membuat salinan data dengan perubahan tertentu.
   ProgramModel copyWith({
     String? name,
     String? description,
     String? responsible,
     String? target,
+    String? activityTime,
+    String? audience,
     DateTime? deadline,
     String? status,
     String? obstacle,
+    int? progress,
   }) {
     return ProgramModel(
       id: id,
@@ -72,9 +84,12 @@ class ProgramModel {
       department: department,
       responsible: responsible ?? this.responsible,
       target: target ?? this.target,
+      activityTime: activityTime ?? this.activityTime,
+      audience: audience ?? this.audience,
       deadline: deadline ?? this.deadline,
       status: status ?? this.status,
       obstacle: obstacle ?? this.obstacle,
+      progress: progress ?? this.progress,
       createdAt: createdAt,
     );
   }
