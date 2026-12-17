@@ -27,12 +27,35 @@ class _AddProgramPageState extends State<AddProgramPage> {
 
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
+  static const Color muted = Color(0xFF778581);
   static const Color background = Colors.white;
-  static const Color borderColor = Color(0xFFD8C2BF);
-  static const Color labelColor = Color(0xFF624748);
+  static const Color borderColor = Color(0xFFE5EAE8);
 
   DateTime? _deadline;
   bool _isLoading = false;
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: borderColor,
+        width: 0.8,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: dark.withValues(alpha: 0.09),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.8),
+          blurRadius: 2,
+          offset: const Offset(0, -1),
+        ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
@@ -104,14 +127,14 @@ class _AddProgramPageState extends State<AddProgramPage> {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(
-        color: Color(0xFFB5A5A3),
+        color: Color(0xFF9AA6A2),
         fontSize: 14,
       ),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: const Color(0xFFF8FAF9),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 12,
-        vertical: 11,
+        vertical: 13,
       ),
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(
@@ -122,7 +145,7 @@ class _AddProgramPageState extends State<AddProgramPage> {
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(
           color: borderColor,
-          width: 1.2,
+          width: 1,
         ),
       ),
       focusedBorder: OutlineInputBorder(
@@ -159,18 +182,18 @@ class _AddProgramPageState extends State<AddProgramPage> {
         Text(
           label,
           style: const TextStyle(
-            color: labelColor,
+            color: dark,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 7),
         TextFormField(
           controller: controller,
           maxLines: maxLines,
           keyboardType: keyboardType,
           style: const TextStyle(
-            color: Color(0xFF302426),
+            color: dark,
             fontSize: 14,
           ),
           decoration: _inputDecoration(hint: hint),
@@ -192,17 +215,18 @@ class _AddProgramPageState extends State<AddProgramPage> {
         const Text(
           'Deadline',
           style: TextStyle(
-            color: labelColor,
+            color: dark,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 7),
         InkWell(
           onTap: _selectDeadline,
           borderRadius: BorderRadius.circular(10),
           child: InputDecorator(
             decoration: _inputDecoration(
+              hint: 'Pilih tanggal deadline',
               suffixIcon: const Icon(
                 Icons.calendar_today_outlined,
                 size: 18,
@@ -210,13 +234,9 @@ class _AddProgramPageState extends State<AddProgramPage> {
               ),
             ),
             child: Text(
-              _deadline == null
-                  ? ''
-                  : _formatDate(_deadline!),
+              _deadline == null ? '' : _formatDate(_deadline!),
               style: TextStyle(
-                color: _deadline == null
-                    ? const Color(0xFFB5A5A3)
-                    : const Color(0xFF302426),
+                color: _deadline == null ? muted : dark,
                 fontSize: 14,
               ),
             ),
@@ -322,77 +342,115 @@ class _AddProgramPageState extends State<AddProgramPage> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
             children: [
               Text(
                 'Departemen: ${widget.department}',
                 style: const TextStyle(
-                  color: Color(0xFF806D6B),
+                  color: muted,
                   fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
 
-              const SizedBox(height: 9),
+              const SizedBox(height: 16),
 
-              _buildField(
-                label: 'Nama Program Kerja',
-                controller: _nameController,
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: _cardDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.assignment_outlined,
+                          color: primary,
+                          size: 21,
+                        ),
+                        SizedBox(width: 9),
+                        Text(
+                          'Informasi Program Kerja',
+                          style: TextStyle(
+                            color: dark,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    _buildField(
+                      label: 'Nama Program Kerja',
+                      controller: _nameController,
+                      hint: 'Masukkan nama program kerja',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Deskripsi Kegiatan',
+                      controller: _descriptionController,
+                      hint: 'Jelaskan kegiatan program kerja',
+                      maxLines: 3,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Waktu Pelaksanaan',
+                      controller: _timeController,
+                      hint: 'Contoh: Agustus 2026',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Sasaran',
+                      controller: _audienceController,
+                      hint: 'Masukkan sasaran kegiatan',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'PIC (Penanggung Jawab)',
+                      controller: _responsibleController,
+                      hint: 'Nama penanggung jawab',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Target',
+                      controller: _targetController,
+                      hint: 'Masukkan target kegiatan',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildDeadlineField(),
+                  ],
+                ),
               ),
 
-              const SizedBox(height: 10),
-
-              _buildField(
-                label: 'Deskripsi Kegiatan',
-                controller: _descriptionController,
-                maxLines: 3,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildField(
-                label: 'Waktu Pelaksanaan',
-                controller: _timeController,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildField(
-                label: 'Sasaran',
-                controller: _audienceController,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildField(
-                label: 'PIC (Penanggung Jawab)',
-                controller: _responsibleController,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildField(
-                label: 'Target',
-                controller: _targetController,
-              ),
-
-              const SizedBox(height: 10),
-
-              _buildDeadlineField(),
-
-              const SizedBox(height: 11),
+              const SizedBox(height: 22),
 
               SizedBox(
                 width: double.infinity,
-                height: 46,
+                height: 50,
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _saveProgram,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primary,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: primary.withValues(
-                      alpha: 0.6,
-                    ),
-                    elevation: 0,
+                    disabledBackgroundColor:
+                        primary.withValues(alpha: 0.6),
+                    elevation: 3,
+                    shadowColor:
+                        primary.withValues(alpha: 0.25),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

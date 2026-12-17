@@ -20,6 +20,32 @@ class ProfilePage extends StatelessWidget {
 
   bool get isLoggedIn => role != null && username != null;
 
+  BoxDecoration _cardDecoration({
+    double radius = 16,
+    Color color = Colors.white,
+  }) {
+    return BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: const Color(0xFFE5EAE8),
+        width: 0.8,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: dark.withValues(alpha: 0.09),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.8),
+          blurRadius: 2,
+          offset: const Offset(0, -1),
+        ),
+      ],
+    );
+  }
+
   Future<void> _confirmLogout(BuildContext context) async {
     final shouldLogout = await showDialog<bool>(
       context: context,
@@ -55,9 +81,10 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F8),
+      backgroundColor: background,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        elevation: 0,
         iconTheme: const IconThemeData(color: dark),
         title: const Text(
           'Profil',
@@ -76,9 +103,9 @@ class ProfilePage extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
+              decoration: _cardDecoration(
+                radius: 20,
                 color: primary,
-                borderRadius: BorderRadius.circular(20),
               ),
               child: const Column(
                 children: [
@@ -129,10 +156,7 @@ class ProfilePage extends StatelessWidget {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                decoration: _cardDecoration(),
                 child: Column(
                   children: [
                     const CircleAvatar(
@@ -155,7 +179,9 @@ class ProfilePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      role == 'BPH' ? 'Badan Pengurus Harian' : 'Kepala Departemen',
+                      role == 'BPH'
+                          ? 'Badan Pengurus Harian'
+                          : 'Kepala Departemen',
                       style: const TextStyle(
                         color: muted,
                         fontSize: 13,
@@ -204,7 +230,10 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 8),
               const Text(
                 'Masuk untuk mengelola dan memantau program kerja.',
-                style: TextStyle(fontSize: 12, color: muted),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: muted,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -216,7 +245,8 @@ class ProfilePage extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const LoginPage(role: 'Kadep'),
+                      builder: (context) =>
+                          const LoginPage(role: 'Kadep'),
                     ),
                   );
                 },
@@ -232,7 +262,8 @@ class ProfilePage extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => const LoginPage(role: 'BPH'),
+                      builder: (context) =>
+                          const LoginPage(role: 'BPH'),
                     ),
                   );
                 },
@@ -254,10 +285,7 @@ class ProfilePage extends StatelessWidget {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: _cardDecoration(),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -278,7 +306,10 @@ class ProfilePage extends StatelessWidget {
                     children: [
                       Text(
                         'Versi Aplikasi',
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 12,
+                        ),
                       ),
                       Text(
                         '1.0.0',
@@ -296,7 +327,10 @@ class ProfilePage extends StatelessWidget {
                     children: [
                       Text(
                         'Organisasi',
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 12,
+                        ),
                       ),
                       Text(
                         'DEMA FST',
@@ -317,7 +351,10 @@ class ProfilePage extends StatelessWidget {
             const Center(
               child: Text(
                 'D-Plan • DEMA FST',
-                style: TextStyle(fontSize: 11, color: muted),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: muted,
+                ),
               ),
             ),
           ],
@@ -332,7 +369,10 @@ class ProfilePage extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(color: muted, fontSize: 12),
+          style: const TextStyle(
+            color: muted,
+            fontSize: 12,
+          ),
         ),
         Flexible(
           child: Text(
@@ -356,6 +396,10 @@ class _ProfileMenu extends StatelessWidget {
   final String subtitle;
   final VoidCallback onTap;
 
+  static const Color primary = Color(0xFF176B5B);
+  static const Color dark = Color(0xFF20312E);
+  static const Color muted = Color(0xFF778581);
+
   const _ProfileMenu({
     required this.icon,
     required this.title,
@@ -367,12 +411,21 @@ class _ProfileMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(15),
+      elevation: 2,
+      shadowColor: dark.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(15),
-        child: Padding(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
           padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFFE5EAE8),
+              width: 0.8,
+            ),
+          ),
           child: Row(
             children: [
               Container(
@@ -383,7 +436,7 @@ class _ProfileMenu extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  color: const Color(0xFF176B5B),
+                  color: primary,
                   size: 25,
                 ),
               ),
@@ -396,7 +449,7 @@ class _ProfileMenu extends StatelessWidget {
                       title,
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF20312E),
+                        color: dark,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -404,7 +457,7 @@ class _ProfileMenu extends StatelessWidget {
                       subtitle,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF778581),
+                        color: muted,
                       ),
                     ),
                   ],
@@ -412,7 +465,7 @@ class _ProfileMenu extends StatelessWidget {
               ),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: Color(0xFF778581),
+                color: muted,
               ),
             ],
           ),

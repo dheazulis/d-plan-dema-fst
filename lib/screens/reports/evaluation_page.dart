@@ -111,6 +111,14 @@ class _EvaluationPageState extends State<EvaluationPage> {
                   decoration: BoxDecoration(
                     color: primary,
                     borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF20312E)
+                            .withValues(alpha: 0.16),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
@@ -179,6 +187,23 @@ class _EvaluationPageState extends State<EvaluationPage> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(15),
+                      border: Border.all(
+                        color: const Color(0xFFE5EAE8),
+                        width: 0.8,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF20312E)
+                              .withValues(alpha: 0.09),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          blurRadius: 2,
+                          offset: const Offset(0, -1),
+                        ),
+                      ],
                     ),
                     child: const Column(
                       children: [
@@ -230,7 +255,22 @@ class _EvaluationProgramCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE8EDEC)),
+        border: Border.all(
+          color: const Color(0xFFE5EAE8),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF20312E).withValues(alpha: 0.09),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ],
       ),
       child: InkWell(
         onTap: onTap,
@@ -520,7 +560,22 @@ class _EvaluationDetailPageState extends State<EvaluationDetailPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFFE8EDEC)),
+        border: Border.all(
+          color: const Color(0xFFE5EAE8),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF20312E).withValues(alpha: 0.09),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ],
       ),
       child: child,
     );
@@ -647,6 +702,14 @@ class _EvaluationDetailPageState extends State<EvaluationDetailPage> {
             decoration: BoxDecoration(
               color: primary,
               borderRadius: BorderRadius.circular(17),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF20312E)
+                      .withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

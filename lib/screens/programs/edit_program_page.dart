@@ -35,13 +35,36 @@ class _EditProgramPageState extends State<EditProgramPage> {
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
   static const Color background = Colors.white;
-  static const Color borderColor = Color(0xFFD4BCB9);
+  static const Color borderColor = Color(0xFFE5EAE8);
 
   static const List<String> _statusOptions = [
     'Belum Mulai',
     'Sedang Berjalan',
     'Selesai',
   ];
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: borderColor,
+        width: 0.8,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: dark.withValues(alpha: 0.09),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.8),
+          blurRadius: 2,
+          offset: const Offset(0, -1),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -64,14 +87,13 @@ class _EditProgramPageState extends State<EditProgramPage> {
 
     _deadline = program.deadline;
 
-    // Menyesuaikan status lama dengan label pada mockup.
     if (program.status == 'Selesai') {
       _selectedStatus = 'Selesai';
     } else if (program.status == 'Sedang Berjalan' ||
         program.status == 'Berjalan') {
       _selectedStatus = 'Sedang Berjalan';
     } else {
-      _selectedStatus = 'Direncanakan';
+      _selectedStatus = 'Belum Mulai';
     }
   }
 
@@ -129,11 +151,16 @@ class _EditProgramPageState extends State<EditProgramPage> {
   }
 
   Future<void> _selectDeadline() async {
-    final picked = await showDatePicker(
+    final now = DateTime.now();
+
+    final selectedDate = await showDatePicker(
       context: context,
-      initialDate: _deadline ?? DateTime.now(),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      initialDate: _deadline ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 10),
+      helpText: 'Pilih Deadline Program',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
@@ -149,255 +176,222 @@ class _EditProgramPageState extends State<EditProgramPage> {
       },
     );
 
-    if (picked != null) {
+    if (selectedDate != null && mounted) {
       setState(() {
-        _deadline = picked;
+        _deadline = selectedDate;
       });
     }
   }
 
-  Widget _buildTextField({
+  InputDecoration _inputDecoration({
+    String? hint,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: Color(0xFF9AA6A2),
+        fontSize: 14,
+      ),
+      filled: true,
+      fillColor: const Color(0xFFF8FAF9),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 13,
+      ),
+      suffixIcon: suffixIcon,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: borderColor),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: borderColor,
+          width: 1,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: primary,
+          width: 1.5,
+        ),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: Colors.red),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(
+          color: Colors.red,
+          width: 1.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildField({
     required String label,
     required TextEditingController controller,
+    String? hint,
     int maxLines = 1,
     bool required = true,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF604746),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: dark,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 5),
-          TextFormField(
-            controller: controller,
-            maxLines: maxLines,
-            style: const TextStyle(
-              color: Color(0xFF342626),
-              fontSize: 14,
-            ),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 11,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(
-                  color: borderColor,
-                  width: 1.3,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(
-                  color: borderColor,
-                  width: 1.3,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(
-                  color: primary,
-                  width: 1.5,
-                ),
-              ),
-              errorBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(color: Colors.red),
-              ),
-            ),
-            validator: (value) {
-              if (required &&
-                  (value == null || value.trim().isEmpty)) {
-                return '$label tidak boleh kosong';
-              }
-              return null;
-            },
+        ),
+        const SizedBox(height: 7),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          style: const TextStyle(
+            color: dark,
+            fontSize: 14,
           ),
-        ],
-      ),
+          decoration: _inputDecoration(hint: hint),
+          validator: (value) {
+            if (required &&
+                (value == null || value.trim().isEmpty)) {
+              return '$label wajib diisi';
+            }
+            return null;
+          },
+        ),
+      ],
     );
   }
 
   Widget _buildDeadlineField() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Deadline',
-            style: TextStyle(
-              color: Color(0xFF604746),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Deadline',
+          style: TextStyle(
+            color: dark,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 5),
-          InkWell(
-            onTap: _selectDeadline,
-            borderRadius: BorderRadius.circular(11),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 11,
+        ),
+        const SizedBox(height: 7),
+        InkWell(
+          onTap: _selectDeadline,
+          borderRadius: BorderRadius.circular(10),
+          child: InputDecorator(
+            decoration: _inputDecoration(
+              hint: 'Pilih tanggal deadline',
+              suffixIcon: const Icon(
+                Icons.calendar_today_outlined,
+                size: 18,
+                color: primary,
               ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: borderColor,
-                  width: 1.3,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _deadline == null
-                          ? 'Pilih tanggal deadline'
-                          : _formatDate(_deadline!),
-                      style: const TextStyle(
-                        color: Color(0xFF342626),
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                  const Icon(
-                    Icons.calendar_month_outlined,
-                    size: 19,
-                    color: muted,
-                  ),
-                ],
+            ),
+            child: Text(
+              _deadline == null ? '' : _formatDate(_deadline!),
+              style: TextStyle(
+                color: _deadline == null ? muted : dark,
+                fontSize: 14,
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Widget _buildStatusField() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Status',
-            style: TextStyle(
-              color: Color(0xFF604746),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Status',
+          style: TextStyle(
+            color: dark,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-          const SizedBox(height: 5),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedStatus,
-            isExpanded: true,
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 11,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(color: borderColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(
-                  color: borderColor,
-                  width: 1.3,
+        ),
+        const SizedBox(height: 7),
+        DropdownButtonFormField<String>(
+          initialValue: _selectedStatus,
+          isExpanded: true,
+          decoration: _inputDecoration(),
+          icon: const Icon(
+            Icons.arrow_drop_down,
+            color: primary,
+          ),
+          items: _statusOptions.map((status) {
+            return DropdownMenuItem<String>(
+              value: status,
+              child: Text(
+                status,
+                style: const TextStyle(
+                  color: dark,
+                  fontSize: 14,
                 ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(11),
-                borderSide: const BorderSide(color: primary),
-              ),
-            ),
-            icon: const Icon(
-              Icons.arrow_drop_down,
-              color: dark,
-            ),
-            items: _statusOptions.map((status) {
-              return DropdownMenuItem<String>(
-                value: status,
-                child: Text(
-                  status,
-                  style: const TextStyle(
-                    color: Color(0xFF342626),
-                    fontSize: 14,
-                  ),
-                ),
-              );
-            }).toList(),
-            onChanged: (value) {
-              if (value != null) {
-                setState(() {
-                  _selectedStatus = value;
-                });
-              }
-            },
-          ),
-        ],
-      ),
+            );
+          }).toList(),
+          onChanged: (value) {
+            if (value != null) {
+              setState(() {
+                _selectedStatus = value;
+              });
+            }
+          },
+        ),
+      ],
     );
   }
 
   Widget _buildProgress() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Persentase Progres: $_progress%',
-            style: const TextStyle(
-              color: Color(0xFF604746),
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Persentase Progres: $_progress%',
+          style: const TextStyle(
+            color: dark,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 9),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(
+            value: _progress / 100,
+            minHeight: 10,
+            backgroundColor: const Color(0xFFE9EFED),
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              primary,
             ),
           ),
-          const SizedBox(height: 9),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: _progress / 100,
-              minHeight: 10,
-              backgroundColor: const Color(0xFFE9DCD8),
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                primary,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
   Future<void> _saveChanges() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
     if (_deadline == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Silakan pilih deadline program.'),
+          backgroundColor: Colors.red,
         ),
       );
       return;
@@ -462,12 +456,18 @@ class _EditProgramPageState extends State<EditProgramPage> {
         backgroundColor: primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        toolbarHeight: 72,
+        titleSpacing: 8,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: const Text(
           'Edit Program Kerja',
           style: TextStyle(
-            color: Colors.white,
             fontSize: 16,
             fontWeight: FontWeight.bold,
+            color: Colors.white,
           ),
         ),
       ),
@@ -475,79 +475,141 @@ class _EditProgramPageState extends State<EditProgramPage> {
         child: Form(
           key: _formKey,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 25),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 30),
             children: [
               Text(
                 'Departemen: ${widget.program.department}',
                 style: const TextStyle(
-                  color: Color(0xFF806B68),
+                  color: muted,
                   fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 8),
 
-              _buildTextField(
-                label: 'Nama Program Kerja',
-                controller: _nameController,
+              const SizedBox(height: 16),
+
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: _cardDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.assignment_outlined,
+                          color: primary,
+                          size: 21,
+                        ),
+                        SizedBox(width: 9),
+                        Text(
+                          'Informasi Program Kerja',
+                          style: TextStyle(
+                            color: dark,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    _buildField(
+                      label: 'Nama Program Kerja',
+                      controller: _nameController,
+                      hint: 'Masukkan nama program kerja',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Deskripsi Kegiatan',
+                      controller: _descriptionController,
+                      hint: 'Jelaskan kegiatan program kerja',
+                      maxLines: 3,
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Waktu Pelaksanaan',
+                      controller: _timeController,
+                      hint: 'Contoh: Agustus 2026',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Sasaran',
+                      controller: _audienceController,
+                      hint: 'Masukkan sasaran kegiatan',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'PIC (Penanggung Jawab)',
+                      controller: _picController,
+                      hint: 'Nama penanggung jawab',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Target',
+                      controller: _targetController,
+                      hint: 'Masukkan target kegiatan',
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    _buildDeadlineField(),
+
+                    const SizedBox(height: 16),
+
+                    _buildStatusField(),
+
+                    const SizedBox(height: 16),
+
+                    _buildProgress(),
+
+                    const SizedBox(height: 16),
+
+                    _buildField(
+                      label: 'Kendala (dilaporkan Kadep)',
+                      controller: _obstacleController,
+                      hint: 'Masukkan kendala jika ada',
+                      maxLines: 3,
+                      required: false,
+                    ),
+                  ],
+                ),
               ),
 
-              _buildTextField(
-                label: 'Deskripsi Kegiatan',
-                controller: _descriptionController,
-                maxLines: 3,
-              ),
-
-              _buildTextField(
-                label: 'Waktu Pelaksanaan',
-                controller: _timeController,
-              ),
-
-              _buildTextField(
-                label: 'Sasaran',
-                controller: _audienceController,
-              ),
-
-              _buildTextField(
-                label: 'PIC (Penanggung Jawab)',
-                controller: _picController,
-              ),
-
-              _buildTextField(
-                label: 'Target',
-                controller: _targetController,
-              ),
-
-              _buildDeadlineField(),
-
-              _buildStatusField(),
-
-              _buildProgress(),
-
-              _buildTextField(
-                label: 'Kendala (dilaporkan Kadep)',
-                controller: _obstacleController,
-                maxLines: 3,
-                required: false,
-              ),
-
-              const SizedBox(height: 12),
+              const SizedBox(height: 22),
 
               SizedBox(
-                height: 49,
+                width: double.infinity,
+                height: 50,
                 child: ElevatedButton(
                   onPressed: _isSaving ? null : _saveChanges,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: primary,
                     foregroundColor: Colors.white,
-                    elevation: 0,
+                    disabledBackgroundColor:
+                        primary.withValues(alpha: 0.6),
+                    elevation: 3,
+                    shadowColor:
+                        primary.withValues(alpha: 0.25),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   child: _isSaving
                       ? const SizedBox(
-                          width: 21,
                           height: 21,
+                          width: 21,
                           child: CircularProgressIndicator(
                             color: Colors.white,
                             strokeWidth: 2,
@@ -556,7 +618,7 @@ class _EditProgramPageState extends State<EditProgramPage> {
                       : const Text(
                           'Simpan Perubahan',
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

@@ -712,6 +712,18 @@ class _ReportsPageState extends State<ReportsPage>
         border: Border.all(
           color: const Color(0xFFE8EDEC),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF20312E).withValues(alpha: 0.09),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -763,8 +775,21 @@ class _ReportItemCard extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: const Color(0xFFE8EDEC),
+          color: const Color(0xFFE5EAE8),
+          width: 0.8,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF20312E).withValues(alpha: 0.09),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

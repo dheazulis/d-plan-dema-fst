@@ -185,6 +185,22 @@ class _ProgramsPageState extends State<ProgramsPage> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
+          border: Border.all(
+            color: const Color(0xFFE5EAE8),
+            width: 0.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF20312E).withValues(alpha: 0.09),
+              blurRadius: 12,
+              offset: const Offset(0, 5),
+            ),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.8),
+              blurRadius: 2,
+              offset: const Offset(0, -1),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +217,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     ),
                   ),
                 ),
-
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -220,7 +235,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     ),
                   ),
                 ),
-
                 if (isKadep) ...[
                   const SizedBox(width: 4),
                   IconButton(
@@ -234,9 +248,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                 ],
               ],
             ),
-
             const SizedBox(height: 10),
-
             Text(
               program.description,
               style: const TextStyle(
@@ -247,37 +259,28 @@ class _ProgramsPageState extends State<ProgramsPage> {
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-
             const SizedBox(height: 14),
-
             _buildInfoRow(
               Icons.account_balance_outlined,
               program.department,
             ),
-
             const SizedBox(height: 8),
-
             _buildInfoRow(
               Icons.person_outline,
               program.responsible,
             ),
-
             const SizedBox(height: 8),
-
             _buildInfoRow(
               Icons.flag_outlined,
               program.target,
             ),
-
             const SizedBox(height: 8),
-
             _buildInfoRow(
               Icons.calendar_today_outlined,
               '${program.deadline.day}/'
               '${program.deadline.month}/'
               '${program.deadline.year}',
             ),
-
             if (program.obstacle.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
@@ -296,9 +299,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                 ),
               ),
             ],
-
             const SizedBox(height: 12),
-
             const Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -334,6 +335,22 @@ class _ProgramsPageState extends State<ProgramsPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFE5EAE8),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF20312E).withValues(alpha: 0.09),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.8),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -349,9 +366,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
               color: primary,
             ),
           ),
-
           const SizedBox(height: 15),
-
           const Text(
             'Belum Ada Program Kerja',
             style: TextStyle(
@@ -360,9 +375,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
               color: dark,
             ),
           ),
-
           const SizedBox(height: 7),
-
           const Text(
             'Program kerja yang tersedia akan ditampilkan '
             'di halaman ini.',
@@ -388,7 +401,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
-
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
@@ -400,7 +412,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
           ),
         ),
       ),
-
       floatingActionButton: isKadep
           ? FloatingActionButton.extended(
               onPressed: _openAddProgram,
@@ -410,7 +421,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
               label: const Text('Tambah Program'),
             )
           : null,
-
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refreshPrograms,
@@ -429,9 +439,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     color: dark,
                   ),
                 ),
-
                 const SizedBox(height: 7),
-
                 Text(
                   isKadep
                       ? 'Kelola program kerja departemen ${widget.department}.'
@@ -444,9 +452,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     height: 1.5,
                   ),
                 ),
-
                 const SizedBox(height: 22),
-
                 TextField(
                   controller: searchController,
                   onChanged: (value) {
@@ -466,9 +472,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 24),
-
                 if (!isKadep) ...[
                   const Text(
                     'Filter Departemen',
@@ -478,9 +482,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                       color: dark,
                     ),
                   ),
-
                   const SizedBox(height: 12),
-
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -507,10 +509,8 @@ class _ProgramsPageState extends State<ProgramsPage> {
                       );
                     }).toList(),
                   ),
-
                   const SizedBox(height: 24),
                 ],
-
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -522,7 +522,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
                         color: dark,
                       ),
                     ),
-
                     Text(
                       isKadep
                           ? widget.department
@@ -535,9 +534,7 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 14),
-
                 FutureBuilder<List<ProgramModel>>(
                   future: _programFuture,
                   builder: (context, snapshot) {
@@ -581,7 +578,6 @@ class _ProgramsPageState extends State<ProgramsPage> {
                     );
                   },
                 ),
-
                 const SizedBox(height: 80),
               ],
             ),
