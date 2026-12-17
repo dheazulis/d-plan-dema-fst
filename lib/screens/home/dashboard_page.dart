@@ -40,7 +40,6 @@ class _DashboardPageState extends State<DashboardPage> {
   List<_NavigationItem> get navigationItems => [
         const _NavigationItem('Beranda', Icons.home_outlined),
         const _NavigationItem('Program', Icons.assignment_outlined),
-        const _NavigationItem('Kalender', Icons.calendar_month_outlined),
         if (isBPH)
           const _NavigationItem('Monitor', Icons.trending_up_outlined),
         const _NavigationItem('Laporan', Icons.description_outlined),
@@ -51,39 +50,28 @@ class _DashboardPageState extends State<DashboardPage> {
     switch (navigationItems[selectedIndex].label) {
       case 'Beranda':
         return _buildHomePage();
-
       case 'Program':
         return ProgramsPage(
           role: widget.role,
           department: widget.department,
         );
-
-      case 'Kalender':
-        return CalendarPage(
-          role: widget.role,
-          department: widget.department,
-        );
-
       case 'Monitor':
         return MonitoringPage(
           role: widget.role,
           department: widget.department,
         );
-
       case 'Laporan':
         return ReportsPage(
           role: widget.role,
           department: widget.department,
           username: widget.username,
         );
-
       case 'Profil':
         return ProfilePage(
           role: widget.role,
           department: widget.department,
           username: widget.username,
         );
-
       default:
         return _buildHomePage();
     }
@@ -183,7 +171,17 @@ class _DashboardPageState extends State<DashboardPage> {
                   height: 1.35,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 14),
+
+              // Kalender berada di atas seluruh ringkasan dashboard.
+              CalendarPage(
+                role: widget.role,
+                department: widget.department,
+                embedded: true,
+              ),
+
+              const SizedBox(height: 16),
+
               _DashboardOverview(
                 role: widget.role,
                 department: widget.department,
@@ -254,7 +252,8 @@ class _DashboardOverview extends StatefulWidget {
   });
 
   @override
-  State<_DashboardOverview> createState() => _DashboardOverviewState();
+  State<_DashboardOverview> createState() =>
+      _DashboardOverviewState();
 }
 
 class _DashboardOverviewState extends State<_DashboardOverview> {
@@ -281,20 +280,39 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
   }
 
   void _loadPrograms() {
-    if (isBPH) {
-      programsFuture = ProgramService.getAllPrograms();
-    } else {
-      programsFuture =
-          ProgramService.getProgramsByDepartment(widget.department);
-    }
+    programsFuture = isBPH
+        ? ProgramService.getAllPrograms()
+        : ProgramService.getProgramsByDepartment(
+            widget.department,
+          );
   }
 
   Future<void> _refreshPrograms() async {
-    setState(() {
-      _loadPrograms();
-    });
-
+    setState(_loadPrograms);
     await programsFuture;
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(
+        color: border.withValues(alpha: 0.75),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF352728).withValues(alpha: 0.09),
+          blurRadius: 12,
+          spreadRadius: 0,
+          offset: const Offset(0, 5),
+        ),
+        BoxShadow(
+          color: Colors.white.withValues(alpha: 0.9),
+          blurRadius: 2,
+          offset: const Offset(-1, -1),
+        ),
+      ],
+    );
   }
 
   @override
@@ -315,10 +333,7 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
           return Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: _cardDecoration(),
             child: Column(
               children: [
                 const Text(
@@ -335,7 +350,6 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
         }
 
         final programs = snapshot.data ?? [];
-
         final total = programs.length;
 
         final completed = programs.where((program) {
@@ -343,11 +357,21 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
         }).length;
 
         final notCompleted = total - completed;
-
-        final percentage = total == 0 ? 0.0 : completed / total;
+        final percentage =
+            total == 0 ? 0.0 : completed / total;
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const Text(
+              'Ringkasan Program Kerja',
+              style: TextStyle(
+                color: dark,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -367,29 +391,16 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
                 Expanded(
                   child: _StatisticCard(
                     value: '$notCompleted',
-                    label: 'Belum',
+                    label: 'Belum Selesai',
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 13),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: border.withValues(alpha: 0.55),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 5,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
+              decoration: _cardDecoration(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -401,7 +412,7 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 9),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -411,14 +422,17 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
                                   ? departments
                                   : [widget.department])
                               .map((department) {
-                            final departmentPrograms = programs.where(
+                            final departmentPrograms =
+                                programs.where(
                               (program) =>
                                   program.department == department,
                             ).toList();
 
                             final departmentCompleted =
                                 departmentPrograms.where((program) {
-                              return program.status.trim().toLowerCase() ==
+                              return program.status
+                                      .trim()
+                                      .toLowerCase() ==
                                   'selesai';
                             }).length;
 
@@ -432,8 +446,8 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
                       ),
                       const SizedBox(width: 8),
                       SizedBox(
-                        width: 112,
-                        height: 112,
+                        width: 105,
+                        height: 105,
                         child: CustomPaint(
                           painter: _DonutPainter(
                             percentage: percentage,
@@ -445,7 +459,7 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
                               '${(percentage * 100).toStringAsFixed(1)}%',
                               style: const TextStyle(
                                 color: dark,
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -476,28 +490,27 @@ class _StatisticCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 76,
+      height: 82,
       padding: const EdgeInsets.symmetric(
         horizontal: 4,
-        vertical: 6,
+        vertical: 7,
       ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFEBDDD7).withValues(alpha: 0.55),
+          color: const Color(0xFFEBDDD7),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+            color: const Color(0xFF352728).withValues(alpha: 0.10),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             value,
@@ -513,7 +526,7 @@ class _StatisticCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Color(0xFF806C6C),
-              fontSize: 11,
+              fontSize: 10,
             ),
           ),
         ],
@@ -552,7 +565,7 @@ class _DepartmentRow extends StatelessWidget {
               department,
               style: const TextStyle(
                 color: Color(0xFF352728),
-                fontSize: 14,
+                fontSize: 12,
               ),
             ),
           ),
@@ -560,7 +573,8 @@ class _DepartmentRow extends StatelessWidget {
             '$completed/$total',
             style: const TextStyle(
               color: Color(0xFF352728),
-              fontSize: 14,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -582,7 +596,7 @@ class _DonutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const strokeWidth = 14.0;
+    const strokeWidth = 13.0;
 
     final center = Offset(
       size.width / 2,

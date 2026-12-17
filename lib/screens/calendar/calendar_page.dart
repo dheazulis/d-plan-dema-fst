@@ -6,11 +6,13 @@ import '../../services/database_service.dart';
 class CalendarPage extends StatefulWidget {
   final String role;
   final String department;
+  final bool embedded;
 
   const CalendarPage({
     super.key,
     required this.role,
     required this.department,
+    this.embedded = false,
   });
 
   @override
@@ -21,8 +23,8 @@ class _CalendarPageState extends State<CalendarPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF352728);
   static const Color muted = Color(0xFF806C6C);
-  static const Color background = Color(0xFFFBF3F0);
-  static const Color border = Color(0xFFD8C0BC);
+  static const Color background = Color(0xFFFBF3EF);
+  static const Color border = Color(0xFFEBDDD7);
 
   static final StoreRef<int, Map<String, dynamic>> _agendaStore =
       intMapStoreFactory.store('agendas');
@@ -71,7 +73,6 @@ class _CalendarPageState extends State<CalendarPage> {
     super.initState();
 
     final now = DateTime.now();
-
     _displayedMonth = DateTime(now.year, now.month);
     _selectedDate = DateTime(now.year, now.month, now.day);
 
@@ -87,7 +88,6 @@ class _CalendarPageState extends State<CalendarPage> {
   String _dateKey(DateTime date) {
     final month = date.month.toString().padLeft(2, '0');
     final day = date.day.toString().padLeft(2, '0');
-
     return '${date.year}-$month-$day';
   }
 
@@ -98,22 +98,20 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Future<void> _loadAgendas() async {
-    setState(() {
-      _isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
 
     try {
       final db = await DatabaseService.database;
 
-      final finder = Finder(
-        sortOrders: [
-          SortOrder('date', false),
-        ],
-      );
-
       final records = await _agendaStore.find(
         db,
-        finder: finder,
+        finder: Finder(
+          sortOrders: [SortOrder('date', false)],
+        ),
       );
 
       final result = records
@@ -125,7 +123,6 @@ class _CalendarPageState extends State<CalendarPage> {
         if (_isKadep) {
           return agenda['department'] == widget.department;
         }
-
         return true;
       }).toList();
 
@@ -171,11 +168,9 @@ class _CalendarPageState extends State<CalendarPage> {
       if (!mounted) return;
 
       _agendaController.clear();
-
       await _loadAgendas();
 
       if (!mounted) return;
-
       _showMessage('Agenda berhasil ditambahkan.');
     } catch (e) {
       if (mounted) {
@@ -193,9 +188,7 @@ class _CalendarPageState extends State<CalendarPage> {
   Future<void> _deleteAgenda(int id) async {
     try {
       final db = await DatabaseService.database;
-
       await _agendaStore.record(id).delete(db);
-
       await _loadAgendas();
 
       if (mounted) {
@@ -235,35 +228,51 @@ class _CalendarPageState extends State<CalendarPage> {
   List<Map<String, dynamic>> get _selectedAgendas {
     return _agendas.where((agenda) {
       final date = DateTime.parse(agenda['date'] as String);
-
       return _sameDate(date, _selectedDate);
     }).toList();
   }
 
   List<Map<String, dynamic>> get _monthlyAgendas {
-    return _agendas.where((agenda) {
+    final result = _agendas.where((agenda) {
       final date = DateTime.parse(agenda['date'] as String);
-
       return date.year == _displayedMonth.year &&
           date.month == _displayedMonth.month;
-    }).toList()
-      ..sort((a, b) {
-        return (a['date'] as String)
-            .compareTo(b['date'] as String);
-      });
+    }).toList();
+
+    result.sort((a, b) {
+      return (a['date'] as String).compareTo(b['date'] as String);
+    });
+
+    return result;
   }
 
   bool _hasAgenda(DateTime date) {
     return _agendas.any((agenda) {
       final agendaDate =
           DateTime.parse(agenda['date'] as String);
-
       return _sameDate(agendaDate, date);
     });
   }
 
   String _formatDate(DateTime date) {
     return '${date.day} ${_months[date.month - 1]} ${date.year}';
+  }
+
+  BoxDecoration _cardDecoration() {
+    return BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(
+        color: border.withValues(alpha: 0.8),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFF352728).withValues(alpha: 0.09),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+      ],
+    );
   }
 
   Widget _buildCalendarHeader() {
@@ -305,14 +314,13 @@ class _CalendarPageState extends State<CalendarPage> {
         width: 35,
         height: 35,
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: primary, width: 1.2),
+          color: const Color(0xFFEAF2EF),
           borderRadius: BorderRadius.circular(10),
         ),
         child: Icon(
           icon,
           color: primary,
-          size: 21,
+          size: 22,
         ),
       ),
     );
@@ -362,8 +370,8 @@ class _CalendarPageState extends State<CalendarPage> {
           gridDelegate:
               const SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 7,
-            mainAxisSpacing: 3,
-            crossAxisSpacing: 3,
+            mainAxisSpacing: 4,
+            crossAxisSpacing: 4,
             childAspectRatio: 1,
           ),
           itemBuilder: (context, index) {
@@ -393,10 +401,21 @@ class _CalendarPageState extends State<CalendarPage> {
                 decoration: BoxDecoration(
                   color: selected ? primary : Colors.white,
                   borderRadius: BorderRadius.circular(11),
-                  border: hasAgenda && !selected
-                      ? Border.all(
-                          color: primary.withValues(alpha: 0.55),
-                        )
+                  border: Border.all(
+                    color: selected
+                        ? primary
+                        : hasAgenda
+                            ? primary.withValues(alpha: 0.55)
+                            : const Color(0xFFF0E8E5),
+                  ),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: primary.withValues(alpha: 0.20),
+                            blurRadius: 5,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
                       : null,
                 ),
                 child: Column(
@@ -432,35 +451,48 @@ class _CalendarPageState extends State<CalendarPage> {
     );
   }
 
-  Widget _buildAddAgendaCard() {
+  Widget _buildCalendarCard() {
     return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFFEDE2DF),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+      decoration: _cardDecoration(),
+      child: Column(
+        children: [
+          _buildCalendarHeader(),
+          const SizedBox(height: 5),
+          _buildCalendarGrid(),
+          const SizedBox(height: 8),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Titik hijau menandakan terdapat agenda.',
+              style: TextStyle(
+                color: muted,
+                fontSize: 10,
+              ),
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildAddAgendaCard() {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Pilih tanggal pada kalender',
+            'Tambah Agenda',
             style: TextStyle(
               color: dark,
               fontSize: 15,
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             'Tanggal dipilih: ${_formatDate(_selectedDate)}',
             style: const TextStyle(
@@ -468,16 +500,7 @@ class _CalendarPageState extends State<CalendarPage> {
               fontSize: 11,
             ),
           ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tambah Agenda',
-            style: TextStyle(
-              color: muted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 9),
           TextField(
             controller: _agendaController,
             textCapitalization: TextCapitalization.sentences,
@@ -485,11 +508,11 @@ class _CalendarPageState extends State<CalendarPage> {
               hintText: 'Judul agenda kegiatan',
               hintStyle: const TextStyle(
                 color: Colors.grey,
-                fontSize: 14,
+                fontSize: 13,
               ),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 11,
-                vertical: 10,
+                horizontal: 12,
+                vertical: 12,
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(11),
@@ -511,24 +534,25 @@ class _CalendarPageState extends State<CalendarPage> {
               if (!_isSaving) _addAgenda();
             },
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 9),
           SizedBox(
             width: double.infinity,
-            height: 46,
+            height: 43,
             child: ElevatedButton(
               onPressed: _isSaving ? null : _addAgenda,
               style: ElevatedButton.styleFrom(
                 backgroundColor: primary,
                 foregroundColor: Colors.white,
-                elevation: 0,
+                elevation: 2,
+                shadowColor: primary.withValues(alpha: 0.25),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(11),
                 ),
               ),
               child: _isSaving
                   ? const SizedBox(
-                      width: 20,
-                      height: 20,
+                      width: 19,
+                      height: 19,
                       child: CircularProgressIndicator(
                         color: Colors.white,
                         strokeWidth: 2,
@@ -537,10 +561,99 @@ class _CalendarPageState extends State<CalendarPage> {
                   : const Text(
                       '+ Tambah Agenda',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAgendaItem(Map<String, dynamic> agenda) {
+    final date = DateTime.parse(agenda['date'] as String);
+    final id = agenda['id'] as int;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF352728).withValues(alpha: 0.06),
+            blurRadius: 7,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE8F0EC),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(
+                '${date.day}',
+                style: const TextStyle(
+                  color: primary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  agenda['title'] as String? ?? '',
+                  style: const TextStyle(
+                    color: dark,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _formatDate(date),
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 10,
+                  ),
+                ),
+                if (_isBPH &&
+                    agenda['department'] != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    agenda['department'] as String,
+                    style: const TextStyle(
+                      color: primary,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Hapus agenda',
+            onPressed: () => _deleteAgenda(id),
+            icon: const Icon(
+              Icons.delete_outline,
+              color: Colors.redAccent,
+              size: 19,
             ),
           ),
         ],
@@ -563,16 +676,14 @@ class _CalendarPageState extends State<CalendarPage> {
     }
 
     return Column(
-      children: _selectedAgendas.map((agenda) {
-        return _buildAgendaItem(agenda);
-      }).toList(),
+      children: _selectedAgendas.map(_buildAgendaItem).toList(),
     );
   }
 
   Widget _buildMonthlyAgendas() {
     if (_monthlyAgendas.isEmpty) {
       return const Padding(
-        padding: EdgeInsets.only(top: 10),
+        padding: EdgeInsets.only(top: 8, bottom: 4),
         child: Text(
           'Belum ada agenda untuk bulan ini.',
           style: TextStyle(
@@ -584,86 +695,93 @@ class _CalendarPageState extends State<CalendarPage> {
     }
 
     return Column(
-      children: _monthlyAgendas.map((agenda) {
-        return _buildAgendaItem(agenda);
-      }).toList(),
+      children: _monthlyAgendas.map(_buildAgendaItem).toList(),
     );
   }
 
-  Widget _buildAgendaItem(Map<String, dynamic> agenda) {
-    final date = DateTime.parse(agenda['date'] as String);
-    final id = agenda['id'] as int;
-
+  Widget _buildAgendaSection() {
     return Container(
-      margin: const EdgeInsets.only(top: 9),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFEDE2DF),
-        ),
-      ),
-      child: Row(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE8F0EC),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-              child: Text(
-                '${date.day}',
-                style: const TextStyle(
-                  color: primary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
+          Text(
+            'Agenda ${_formatDate(_selectedDate)}',
+            style: const TextStyle(
+              color: dark,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  agenda['title'] as String? ?? '',
-                  style: const TextStyle(
-                    color: dark,
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _formatDate(date),
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Hapus agenda',
-            onPressed: () => _deleteAgenda(id),
-            icon: const Icon(
-              Icons.delete_outline,
-              color: Colors.redAccent,
-              size: 19,
-            ),
-          ),
+          _buildSelectedAgendas(),
         ],
       ),
     );
   }
 
+  Widget _buildCalendarContent() {
+    if (_isLoading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 35),
+        child: Center(
+          child: CircularProgressIndicator(color: primary),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Kalender Kegiatan',
+          style: TextStyle(
+            color: dark,
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _buildCalendarCard(),
+        const SizedBox(height: 12),
+        _buildAgendaSection(),
+        const SizedBox(height: 12),
+        if (_isKadep || _isBPH) ...[
+          _buildAddAgendaCard(),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(13),
+          decoration: _cardDecoration(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Agenda Bulan Ini',
+                style: TextStyle(
+                  color: dark,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              _buildMonthlyAgendas(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Mode embedded dipakai di dashboard agar tidak membuat Scaffold
+    // dan AppBar kedua di dalam halaman dashboard.
+    if (widget.embedded) {
+      return _buildCalendarContent();
+    }
+
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
@@ -681,36 +799,16 @@ class _CalendarPageState extends State<CalendarPage> {
         ),
       ),
       body: SafeArea(
-        child: _isLoading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  color: primary,
-                ),
-              )
-            : RefreshIndicator(
-                color: primary,
-                onRefresh: _loadAgendas,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 25),
-                  children: [
-                    _buildCalendarHeader(),
-                    const SizedBox(height: 9),
-                    _buildCalendarGrid(),
-                    const SizedBox(height: 9),
-                    _buildAddAgendaCard(),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Agenda Bulan Ini',
-                      style: TextStyle(
-                        color: dark,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    _buildMonthlyAgendas(),
-                  ],
-                ),
-              ),
+        child: RefreshIndicator(
+          color: primary,
+          onRefresh: _loadAgendas,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 25),
+            children: [
+              _buildCalendarContent(),
+            ],
+          ),
+        ),
       ),
     );
   }
