@@ -27,7 +27,7 @@ class _AddProgramPageState extends State<AddProgramPage> {
 
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
-  static const Color background = Color(0xFFFBF3F0);
+  static const Color background = Colors.white;
   static const Color borderColor = Color(0xFFD8C2BF);
   static const Color labelColor = Color(0xFF624748);
 

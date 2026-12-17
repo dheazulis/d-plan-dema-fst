@@ -30,7 +30,7 @@ class _DashboardPageState extends State<DashboardPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF352728);
   static const Color muted = Color(0xFF806C6C);
-  static const Color background = Color(0xFFFBF3EF);
+  static const Color background = Colors.white;
   static const Color border = Color(0xFFEBDDD7);
 
   int selectedIndex = 0;

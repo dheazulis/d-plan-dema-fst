@@ -34,7 +34,7 @@ class _EditProgramPageState extends State<EditProgramPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
-  static const Color background = Color(0xFFFBF3F0);
+  static const Color background = Colors.white;
   static const Color borderColor = Color(0xFFD4BCB9);
 
   static const List<String> _statusOptions = [

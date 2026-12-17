@@ -26,8 +26,8 @@ class _LoginPageState extends State<LoginPage> {
   static const Color darkGreen = Color(0xFF104B35);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
-  static const Color background = Color(0xFFFBF3EF);
-
+  static const Color background = Colors.white;
+  
   @override
   void dispose() {
     _usernameController.dispose();
@@ -180,11 +180,27 @@ class _LoginPageState extends State<LoginPage> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(22),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Form(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFE5EAE8),
+                        width: 0.8,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF20312E).withValues(alpha: 0.09),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                        BoxShadow(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          blurRadius: 2,
+                          offset: const Offset(0, -1),
+                        ),
+                      ],
+                    ),
+                    child: Form(
                     key: _formKey,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

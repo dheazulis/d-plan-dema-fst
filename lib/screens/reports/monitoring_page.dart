@@ -19,7 +19,7 @@ class MonitoringPage extends StatefulWidget {
 
 class _MonitoringPageState extends State<MonitoringPage> {
   static const Color primary = Color(0xFF176B5B);
-  static const Color background = Color(0xFFFBF3F0);
+  static const Color background = Colors.white;
   static const Color dark = Color(0xFF352728);
   static const Color muted = Color(0xFF806C6C);
   static const Color track = Color(0xFFEADBD7);

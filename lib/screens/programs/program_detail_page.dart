@@ -23,7 +23,7 @@ class _ProgramDetailPageState extends State<ProgramDetailPage> {
   static const Color primary = Color(0xFF176B5B);
   static const Color dark = Color(0xFF20312E);
   static const Color muted = Color(0xFF778581);
-  static const Color background = Color(0xFFF5F7F8);
+  static const Color background = Colors.white;
 
   late ProgramModel program;
 
