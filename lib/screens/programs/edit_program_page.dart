@@ -112,9 +112,9 @@ class _EditProgramPageState extends State<EditProgramPage> {
   int get _progress {
     switch (_selectedStatus) {
       case 'Sedang Berjalan':
-        return 50;
-      case 'Selesai':
         return 100;
+      case 'Selesai':
+        return 50;
       default:
         return 0;
     }
