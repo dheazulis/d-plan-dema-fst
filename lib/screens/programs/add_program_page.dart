@@ -198,7 +198,7 @@ class _AddProgramPageState extends State<AddProgramPage> {
           ),
           decoration: _inputDecoration(hint: hint),
           validator: (value) {
-            if (value == null ) {
+            if (value == null || value.trim().isEmpty) {
               return '$label wajib diisi';
             }
             return null;

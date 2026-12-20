@@ -59,7 +59,7 @@ class _MonitoringPageState extends State<MonitoringPage> {
   }
 
   int _notCompleted(List<ProgramModel> programs) {
-    return _completed(programs);
+    return programs.length - _completed(programs);
   }
 
   double _progress(List<ProgramModel> programs) {

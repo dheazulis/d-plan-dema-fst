@@ -353,7 +353,7 @@ class _DashboardOverviewState extends State<_DashboardOverview> {
         final total = programs.length;
 
         final completed = programs.where((program) {
-          return program.status.trim().toLowerCase() == 'Sedang Berjalan';
+          return program.status.trim().toLowerCase() == 'Selesai';
         }).length;
 
         final notCompleted = total - completed;

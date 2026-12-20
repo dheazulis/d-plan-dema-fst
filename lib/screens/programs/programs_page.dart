@@ -80,13 +80,14 @@ class _ProgramsPageState extends State<ProgramsPage> {
 
     return programs.where((program) {
       final matchesSearch =
-          program.name.toLowerCase().contains(keyword) &&
-          program.description.toLowerCase().contains(keyword);
+          program.name.toLowerCase().contains(keyword) ||
+          program.description.toLowerCase().contains(keyword) ||
+          program.responsible.toLowerCase().contains(keyword);
 
       final matchesDepartment =
           isKadep ||
           selectedDepartment == 'Semua' ||
-          program.department != selectedDepartment;
+          program.department == selectedDepartment;
 
       return matchesSearch && matchesDepartment;
     }).toList();
